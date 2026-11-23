@@ -10,6 +10,14 @@ from django.utils import timezone
 from dashboard.models import (
     CPDClaim,
     DocumentationLog,
+    EmotionalReflection,
+    InnovationProject,
+    MentorshipSession,
+    MyPSQFeedback,
+    PeerKudos,
+    PolicyDeclaration,
+    PolicyItemResponse,
+    ProcedureLog,
     ProductivityLog,
     UserProfile,
 )
@@ -221,6 +229,11 @@ class Command(BaseCommand):
             action='store_true',
             help='Benarkan command berjalan walaupun DEBUG=False',
         )
+        parser.add_argument(
+            '--all-modules',
+            action='store_true',
+            help='Jana rekod simulasi untuk kesemua 10 modul MyPrestasi',
+        )
 
     def handle(self, *args, **options):
         username = (options.get('username') or '').strip()
@@ -333,6 +346,153 @@ class Command(BaseCommand):
                 ProductivityLog.objects.create(officer=user, **row)
             for row in cpd_rows:
                 CPDClaim.objects.create(officer=user, **row)
+
+            if options.get('all_modules'):
+                if options['reset']:
+                    ProcedureLog.objects.filter(officer=user, patient_ref__startswith='SIM-PT-').delete()
+                    PolicyDeclaration.objects.filter(officer=user, year=today.year).delete()
+                    InnovationProject.objects.filter(officer=user, project_title__startswith='[SIM]').delete()
+                    MyPSQFeedback.objects.filter(doctor=user, patient_comments__startswith='[SIM]').delete()
+                    EmotionalReflection.objects.filter(officer=user, reflection_notes__startswith='[SIM]').delete()
+                    PeerKudos.objects.filter(receiver=user, message__startswith='[SIM]').delete()
+                    MentorshipSession.objects.filter(mentor=user, mentee_name__startswith='[SIM]').delete()
+
+                # 1. Clinical Delivery (2 pasangan HbA1c T2DM Indicator-1 mencapai sasaran)
+                for idx_pt, (b_val, f_val) in enumerate([(10.8, 8.9), (11.2, 9.4)], start=1):
+                    ProcedureLog.objects.create(
+                        officer=user,
+                        patient_ref=f'SIM-PT-{idx_pt:02d}',
+                        clinical_domain=department,
+                        facility='Klinik Kesihatan Medong',
+                        procedure_name='Type 2 Diabetes Mellitus (T2DM)',
+                        primary_diagnosis='Type 2 Diabetes Mellitus',
+                        procedure_date=today - timedelta(days=95),
+                        hba1c_percent=b_val,
+                        is_verified=True,
+                        is_successful=True,
+                        score=88.0,
+                    )
+                    ProcedureLog.objects.create(
+                        officer=user,
+                        patient_ref=f'SIM-PT-{idx_pt:02d}',
+                        clinical_domain=department,
+                        facility='Klinik Kesihatan Medong',
+                        procedure_name='Type 2 Diabetes Mellitus (T2DM)',
+                        primary_diagnosis='Type 2 Diabetes Mellitus',
+                        procedure_date=today - timedelta(days=15),
+                        hba1c_percent=f_val,
+                        target_achieved=True,
+                        is_verified=True,
+                        is_successful=True,
+                        score=92.0,
+                    )
+
+                # 4. Adherence to Policies (20 item lengkap)
+                decl = PolicyDeclaration.objects.create(
+                    officer=user,
+                    year=today.year,
+                    score_domain_a=90.0,
+                    score_domain_b=90.0,
+                    score_domain_c=90.0,
+                    score_domain_d=90.0,
+                    score_domain_e=90.0,
+                    is_verified=True,
+                )
+                PolicyItemResponse.objects.bulk_create([
+                    PolicyItemResponse(
+                        declaration=decl,
+                        question_number=q_num,
+                        is_compliant=True,
+                        compliance_ratio=0.9,
+                        selected_count=1,
+                        max_count=1,
+                    )
+                    for q_num in range(1, 21)
+                ])
+
+                # 6. Innovation (20 mata: 10 disahkan + 10 menunggu pengesahan HOD)
+                InnovationProject.objects.create(
+                    officer=user,
+                    project_title='[SIM] Digital T2DM Registry Workflow',
+                    innovation_type='Technology Adoption',
+                    category='Technology Adoption',
+                    activity_type='System Enhancement',
+                    base_points=2.0,
+                    contribution_level='Lead contribution',
+                    multiplier=5.0,
+                    final_points=10.0,
+                    score=10.0,
+                    is_verified=True,
+                )
+                InnovationProject.objects.create(
+                    officer=user,
+                    project_title='[SIM] Primary Care HbA1c Cohort Audit',
+                    innovation_type='Research',
+                    category='Research',
+                    activity_type='Clinical Audit',
+                    base_points=5.0,
+                    contribution_level='Supporting contribution',
+                    multiplier=2.0,
+                    final_points=10.0,
+                    score=10.0,
+                    is_verified=False,
+                )
+
+                # 7. Patient Satisfaction (MyPSQ 90 hari)
+                MyPSQFeedback.objects.create(
+                    doctor=user,
+                    patient_category='Outpatient',
+                    q1_general=5, q2_technical=5, q3_interpersonal=5,
+                    q4_communication=5, q5_financial=4, q6_time=4, q7_accessibility=4,
+                    patient_comments='[SIM] Penjelasan doktor sangat jelas dan empati.',
+                )
+
+                # 8. Stress Management (EI)
+                EmotionalReflection.objects.create(
+                    officer=user,
+                    record_date=today - timedelta(days=3),
+                    self_awareness_score=86,
+                    self_regulation_score=84,
+                    empathy_score=90,
+                    deescalation_score=82,
+                    trigger_event='On-Call Fatigue & Workload',
+                    coping_strategy='Peer Debriefing Session',
+                    reflection_notes='[SIM] Refleksi peribadi sulit staf.',
+                )
+
+                # 9. Teamwork & Kudos (FMS Activities)
+                peer_sender, _ = User.objects.get_or_create(username='sim_peer_fms')
+                UserProfile.objects.get_or_create(user=peer_sender, defaults={'role': 'STAFF', 'department': department})
+                for idx_k in range(3):
+                    PeerKudos.objects.create(
+                        sender=peer_sender,
+                        receiver=user,
+                        category='Consultation based on subspecialty/AOI',
+                        points=5,
+                        message=f'[SIM] Sokongan konsultasi subkepakaran #{idx_k + 1}',
+                    )
+
+                # 10. Training & Mentorship (6 jam disahkan + 2 jam menunggu pengesahan)
+                MentorshipSession.objects.create(
+                    mentor=user,
+                    participant_role='mentor',
+                    mentee_name='[SIM] Dr. Aina (Post-grad)',
+                    topic='Post-grad students',
+                    notes='[By individual] Bimbingan kes klinikal FMS.',
+                    session_date=today - timedelta(days=10),
+                    duration_hours=6.0,
+                    is_verified=True,
+                )
+                MentorshipSession.objects.create(
+                    mentor=user,
+                    participant_role='mentor',
+                    mentee_name='[SIM] Dr. Hafiz (SWE)',
+                    topic='SWE',
+                    notes='[By individual] Penyeliaan klinikal.',
+                    session_date=today - timedelta(days=2),
+                    duration_hours=2.0,
+                    is_verified=False,
+                )
 
         self._print_summary(
             username=username,

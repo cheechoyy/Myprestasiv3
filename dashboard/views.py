@@ -605,6 +605,14 @@ def hod_dashboard(request):
             + PolicyDeclaration.objects.filter(
                 officer_id__in=staff_ids, is_verified=False
             ).count()
+            + InnovationProject.objects.filter(
+                officer_id__in=staff_ids, is_verified=False
+            ).count()
+            + MentorshipSession.objects.filter(
+                mentor_id__in=staff_ids,
+                participant_role='mentor',
+                is_verified=False,
+            ).count()
         )
 
     # A. Roster sebenar (tiada mock doctor dalam skop HOD).
@@ -5672,16 +5680,16 @@ def staff_dashboard_view(request):
     # ==========================================
     # PROMOTION READINESS INDEX (PRI) CALCULATION (LIVE DB INTEGRATION)
     # ==========================================
-    # Tarik data dari Enjin Pengira Skor (services.py) berdasarkan data sebenar!
-    scores = calculate_pri_score(request.user)
-    score_clinical = scores.get('score_clinical', 85)
-    score_ops_coding = scores.get('score_operational', 80)
-    score_interpersonal = scores.get('score_interpersonal', 88)
+    # Tarik data dari Enjin Pengira Skor (services.py) berdasarkan rekod sebenar sahaja!
+    scores = calculate_pri_score(request.user, strict_data_honesty=True)
+    score_clinical = scores.get('score_clinical', 0)
+    score_ops_coding = scores.get('score_operational', 0)
+    score_interpersonal = scores.get('score_interpersonal', 0)
     score_cpd = scores.get('score_cpd')
-    pri_score = scores.get('pri_score', 85)
-    promotion_tier = scores.get('promotion_tier', 'Tier 1: Fast-Track Candidate')
-    promotion_color = scores.get('promotion_color', '#16a34a')
-    next_grade = scores.get('next_grade', 'UD48 (Fast-Track)')
+    pri_score = scores.get('pri_score', 0)
+    promotion_tier = scores.get('promotion_tier', 'No Data')
+    promotion_color = scores.get('promotion_color', '#64748b')
+    next_grade = scores.get('next_grade', 'Awaiting Module Evidence')
 
     # ==========================================
     # LOGIK DIAGNOSTIK AI EVALUATOR (BERDASARKAN DATA SEBENAR & CUSUM)
@@ -5695,6 +5703,12 @@ def staff_dashboard_view(request):
         ai_risk_tier = "BANNER"
         ai_alert_title = "Clinical Governance Standing: Remediation Verified"
         ai_alert_msg = f"Operational velocity ({score_ops_coding}%) has been restored above the 80% KKM benchmark. All core governance indicators are within optimal range."
+        ai_action_text = ""
+    elif not scores.get('has_scorable_modules', True):
+        # Data Honesty: Staf tanpa rekod berstatus No Data, bukan kegagalan RED
+        ai_risk_tier = "NONE"
+        ai_alert_title = ""
+        ai_alert_msg = ""
         ai_action_text = ""
     else:
         # Penilaian gabungan: Skor Purata Keseluruhan + Real-Time CUSUM Drift
@@ -6223,56 +6237,61 @@ def overall_analytics_view(request):
 @login_required(login_url='/login/')
 def officer_profile_view(request):
     officer_name = request.GET.get('officer', 'Pegawai Perubatan')
-    clinic_name = request.GET.get('clinic', 'Klinik Kesihatan Medong')
-    state_name = request.GET.get('state', 'Sarawak')
+    clinic_name = request.GET.get('clinic', 'All Clinics')
+    state_name = request.GET.get('state', 'All States')
     
     # 1. Bersihkan Nama Pegawai untuk Semakan Pangkalan Data Sebenar
-    clean_name = officer_name.replace("🟢", "").replace("Dr.", "").split(" (")[0].strip()
-    target_user = User.objects.filter(username__icontains=clean_name).first()
+    clean_name = officer_name.replace("🟢", "").replace("Dr.", "").split(" (")[0].split("[")[0].strip()
+    target_user = User.objects.filter(username__iexact=clean_name).first()
+    if not target_user:
+        target_user = User.objects.filter(username__icontains=clean_name).first()
     if not target_user:
         target_user = User.objects.filter(first_name__icontains=clean_name).first()
         
-    # 2. Tarik Data Sebenar / Fallback Terkawal Berasaskan Nama
-    if target_user:
-        scores = calculate_pri_score(target_user)
-        score_clinical = scores.get('score_clinical', 85)
-        score_ops = scores.get('score_operational', 80)
-        score_interp = scores.get('score_interpersonal', 88)
-        score_cpd = scores.get('score_cpd') or 0
-        total_score = scores.get('pri_score', 85)
-        promotion_tier = scores.get('promotion_tier', 'Tier 1: Fast-Track Candidate')
-        grade_label = target_user.profile.get_department_display() if hasattr(target_user, 'profile') else 'Medical Officer'
-    else:
-        import random
-        random.seed(officer_name)
-        score_clinical = random.randint(78, 94)
-        score_ops = random.randint(75, 92)
-        score_interp = random.randint(80, 95)
-        score_cpd = random.randint(80, 98)
-        total_score = int((0.40 * score_clinical) + (0.30 * score_ops) + (0.30 * score_interp))
-        promotion_tier = "Tier 1: Fast-Track Candidate" if total_score >= 85 else ("Tier 2: On-Track (Time-Based)" if total_score >= 70 else "Tier 3: Action Required")
-        grade_label = "UD43/47/52"
-
-    status = "Outstanding" if total_score >= 85 else ("Competent" if total_score >= 70 else "Needs Attention")
-
-    # 3. Nilai 10 Modul Lengkap untuk Radar 360°
+    # 2. Tarik Data Sebenar 10 Modul & PRI (Data Honesty: Tiada Nilai Rekaan)
     categories = [
         'Procedure Log', 'CPD Points', 'Policies (SOP)', 'Doc. Audit', 
         'Productivity', 'Innovation', 
         'Patient Exp.', 'Emotional Intel.', 'Teamwork', 'Mentorship'
     ]
-    values = [
-        score_clinical,
-        score_cpd,
-        min(100, score_clinical + 3),
-        max(65, score_clinical - 4),
-        score_ops,
-        max(60, score_ops - 8),
-        score_interp,
-        max(70, score_interp - 4),
-        min(100, score_interp + 4),
-        max(65, score_interp - 6)
+    module_keys = [
+        'clinical_delivery', 'cpd', 'policies', 'documentation',
+        'productivity', 'innovation',
+        'mypsq', 'emotional_intelligence', 'teamwork', 'mentorship',
     ]
+
+    if target_user:
+        scores = calculate_pri_score(target_user, strict_data_honesty=True)
+        mod_scores = get_module_scores(target_user)['by_key']
+        score_clinical = scores.get('score_clinical', 0)
+        score_ops = scores.get('score_operational', 0)
+        score_interp = scores.get('score_interpersonal', 0)
+        score_cpd = scores.get('score_cpd') or 0
+        total_score = scores.get('pri_score', 0)
+        promotion_tier = scores.get('promotion_tier', 'No Data')
+        grade_label = target_user.profile.get_department_display() if hasattr(target_user, 'profile') else 'Medical Officer'
+        values = [
+            round(float(mod_scores[k]['score']), 1) if mod_scores[k]['score'] is not None else 0
+            for k in module_keys
+        ]
+    else:
+        score_clinical = 0
+        score_ops = 0
+        score_interp = 0
+        score_cpd = 0
+        total_score = 0
+        promotion_tier = "No Data"
+        grade_label = "Unassigned"
+        values = [0] * 10
+
+    if promotion_tier == "No Data":
+        status = "No Data"
+    elif total_score >= 85:
+        status = "Outstanding"
+    elif total_score >= 70:
+        status = "Competent"
+    else:
+        status = "Needs Attention"
 
     # 4. Bina Radar Chart 10 Modul Bertemakan Royal Purple
     fig_radar = go.Figure()
@@ -6386,6 +6405,8 @@ def action_center_insight_view(request):
     pending_procedure_count = 0
     pending_cpd_count = 0
     pending_policy_count = 0
+    pending_innovation_count = 0
+    pending_mentorship_count = 0
     if staff_ids:
         pending_procedure_count = ProcedureLog.objects.filter(
             officer_id__in=staff_ids, is_verified=False
@@ -6396,8 +6417,20 @@ def action_center_insight_view(request):
         pending_policy_count = PolicyDeclaration.objects.filter(
             officer_id__in=staff_ids, is_verified=False
         ).count()
+        pending_innovation_count = InnovationProject.objects.filter(
+            officer_id__in=staff_ids, is_verified=False
+        ).count()
+        pending_mentorship_count = MentorshipSession.objects.filter(
+            mentor_id__in=staff_ids,
+            participant_role='mentor',
+            is_verified=False,
+        ).count()
     pending_validation_count = (
-        pending_procedure_count + pending_cpd_count + pending_policy_count
+        pending_procedure_count
+        + pending_cpd_count
+        + pending_policy_count
+        + pending_innovation_count
+        + pending_mentorship_count
     )
 
     red_flags = []
@@ -6433,6 +6466,10 @@ def action_center_insight_view(request):
             detail_parts.append(f'{pending_cpd_count} CPD claim(s)')
         if pending_policy_count:
             detail_parts.append(f'{pending_policy_count} policy declaration(s)')
+        if pending_innovation_count:
+            detail_parts.append(f'{pending_innovation_count} innovation project(s)')
+        if pending_mentorship_count:
+            detail_parts.append(f'{pending_mentorship_count} mentorship session(s)')
         red_flags.append({
             'type': 'Pending Approval Log',
             'officer': 'Multiple Officers',
@@ -6485,7 +6522,7 @@ def action_center_insight_view(request):
 @login_required(login_url='/login/')
 def kpi_analytics_insight_view(request):
     """
-    Dedicated Insight Page: Department Monthly KPI Deep-Dive
+    Dedicated Insight Page: Department 10-Module KPI Deep-Dive (Data Honesty)
     """
     hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
     hod_state = getattr(request.user.profile, 'assigned_state', None)
@@ -6503,27 +6540,53 @@ def kpi_analytics_insight_view(request):
     pilihan_klinik = hod_facility if (hod_scope == 'FACILITY' and hod_facility) else request.GET.get('clinic', 'All Clinics')
 
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
+    dept = getattr(request.user.profile, 'department', 'FMS')
 
-    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    target_trend = [85]*12
-    actual_trend = [82, 84, 86, 88, 85, 89, 91, 90, 88, 92, 94, 93]
+    _labels, staff_by_label = _build_hod_staff_picker(dept, pilihan_negeri, pilihan_klinik)
+    scorecards, _summaries = _build_hod_module_scorecards(list(staff_by_label.values()))
+
+    mod_labels = [c['label'] for c in scorecards]
+    mod_scores = [c['score'] for c in scorecards]
+    valid_scores = [s for s in mod_scores if s is not None]
+    ytd_avg = round(sum(valid_scores) / len(valid_scores), 1) if valid_scores else None
+
+    if ytd_avg is None:
+        ytd_avg_display = "No Data"
+        variance_display = "No Data"
+        variance_color = "#64748b"
+    else:
+        diff = round(ytd_avg - 85.0, 1)
+        ytd_avg_display = f"{ytd_avg:.1f}%"
+        if diff >= 0:
+            variance_display = f"+{diff:.1f}% (Achieved)"
+            variance_color = "#16a34a"
+        else:
+            variance_display = f"{diff:.1f}% (Below Target)"
+            variance_color = "#d97706"
 
     fig_trend = go.Figure()
-    fig_trend.add_trace(go.Scatter(
-        x=months, y=target_trend, mode='lines', name="Target KPI (85%)",
-        line=dict(color="#a577ff", width=2, dash='dash')
-    ))
-    fig_trend.add_trace(go.Scatter(
-        x=months, y=actual_trend, mode='lines+markers', name="Actual Performance",
-        line=dict(color="#150a35", width=3), marker=dict(size=8, color="#6d3ec4"),
-        fill='tozeroy', fillcolor='rgba(190, 18, 60, 0.08)'
+    fig_trend.add_hline(
+        y=85.0, line_dash="dash", line_color="#16a34a",
+        annotation_text="KPI Target Threshold (85%)"
+    )
+    fig_trend.add_trace(go.Bar(
+        x=mod_labels,
+        y=[s if s is not None else 0 for s in mod_scores],
+        name="Actual Module Score",
+        marker=dict(
+            color=['#6d3ec4' if s is not None else '#e2e8f0' for s in mod_scores],
+            cornerradius=6,
+        ),
+        text=[f"{s:.1f}%" if s is not None else "No Data" for s in mod_scores],
+        textposition='outside',
+        textfont=dict(color='#150a35', size=10.5, weight='bold'),
     ))
     fig_trend.update_layout(
-        height=320, margin=dict(l=30, r=20, t=20, b=30),
+        height=340, margin=dict(l=30, r=20, t=25, b=55),
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=11, color='#150a35', family='Inter')),
-        xaxis=dict(showgrid=False, tickfont=dict(size=11, color='#150a35', weight='bold', family='Inter')),
-        yaxis=dict(showgrid=True, gridcolor='#e7dff2', range=[60, 100], tickfont=dict(size=10, color='#150a35', family='Inter'))
+        showlegend=False,
+        xaxis=dict(showgrid=False, tickangle=-20, tickfont=dict(size=10.5, color='#150a35', weight='bold', family='Inter')),
+        yaxis=dict(showgrid=True, gridcolor='#e7dff2', range=[0, 112], tickfont=dict(size=10, color='#150a35', family='Inter'))
     )
     trend_chart_html = fig_trend.to_html(full_html=False, include_plotlyjs=False, config={'displayModeBar': False})
 
@@ -6534,7 +6597,10 @@ def kpi_analytics_insight_view(request):
         'pilihan_klinik': pilihan_klinik,
         'hod_name': hod_name,
         'trend_chart_html': trend_chart_html,
-        'dept': getattr(request.user.profile, 'department', 'FMS'),
+        'ytd_avg_display': ytd_avg_display,
+        'variance_display': variance_display,
+        'variance_color': variance_color,
+        'dept': dept,
     }
     return render(request, 'dashboard/kpi_insight.html', context)
 
@@ -6542,7 +6608,7 @@ def kpi_analytics_insight_view(request):
 @login_required(login_url='/login/')
 def competency_matrix_insight_view(request):
     """
-    Dedicated Insight Page: MO Competency Matrix & PRI Distribution (Optimized)
+    Dedicated Insight Page: MO Competency Matrix & PRI Distribution (Data Honesty)
     """
     hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
     hod_state = getattr(request.user.profile, 'assigned_state', None)
@@ -6552,48 +6618,47 @@ def competency_matrix_insight_view(request):
     pilihan_klinik = hod_facility if (hod_scope == 'FACILITY' and hod_facility) else request.GET.get('clinic', 'All Clinics')
 
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
+    dept = getattr(request.user.profile, 'department', 'FMS')
 
-    # Tarik data staf dari DB dan hadkan kepada 10 rekod terawal untuk kepantasan
-    staff_users = User.objects.filter(profile__role='STAFF')[:10]
-    
+    _labels, staff_by_label = _build_hod_staff_picker(dept, pilihan_negeri, pilihan_klinik)
+    staff_users = list(staff_by_label.values())[:15]
+    _cards, summaries = _build_hod_module_scorecards(staff_users)
+
     mo_names = []
     z_data = []
+    text_matrix = []
 
-    if staff_users.exists():
-        for staff in staff_users:
-            fullname = f"Dr. {staff.first_name} {staff.last_name}".strip()
-            mo_names.append(fullname if fullname != "Dr." else f"Dr. {staff.username}")
-            
-            try:
-                # Cuba kira skor menggunakan fungsi sedia ada
-                scores = calculate_pri_score(staff)
-                z_data.append([
-                    scores.get('score_clinical', 85), 
-                    scores.get('score_operational', 80), 
-                    scores.get('score_interpersonal', 88)
-                ])
-            except Exception as e:
-                # Fallback selamat jika calculate_pri_score gagal
-                z_data.append([85, 80, 88])
-    else:
-        # Fallback jika tiada staf langsung dalam DB
-        mo_names = ["Dr. Ramesh Lee", "Dr. Siti Abu", "Dr. Chong Ali", "Dr. Mei Ismail", "Dr. Mohammad"]
-        z_data = [[88, 92, 78], [65, 70, 82], [94, 85, 90], [72, 68, 75], [85, 88, 92]]
+    for summary in summaries:
+        mo_names.append(summary['name'])
+        c_val = int(round(summary['clinical_score'])) if summary['clinical_score'] is not None else 0
+        o_val = int(round(summary['operational_score'])) if summary['operational_score'] is not None else 0
+        i_val = int(round(summary['interpersonal_score'])) if summary['interpersonal_score'] is not None else 0
+        z_data.append([c_val, o_val, i_val])
+        text_matrix.append([
+            f"{c_val}%" if summary['clinical_score'] is not None else "No Data",
+            f"{o_val}%" if summary['operational_score'] is not None else "No Data",
+            f"{i_val}%" if summary['interpersonal_score'] is not None else "No Data",
+        ])
 
     tunjang_labels = ['Clinical', 'Operational', 'Interpersonal']
 
     fig_heat = go.Figure(data=go.Heatmap(
-        z=z_data, x=tunjang_labels, y=mo_names,
-        colorscale=[[0, '#f3edff'], [0.4, '#fecdd3'], [0.7, '#a577ff'], [1.0, '#6d3ec4']],
-        texttemplate="<b>%{z}%</b>", textfont=dict(size=11, color="#ffffff", family='Inter'),
+        z=z_data if z_data else [[0, 0, 0]],
+        x=tunjang_labels,
+        y=mo_names if mo_names else ["No Officers in Scope"],
+        text=text_matrix if text_matrix else [["No Data", "No Data", "No Data"]],
+        texttemplate="<b>%{text}</b>",
+        colorscale=[[0, '#f3edff'], [0.4, '#d8c7f4'], [0.7, '#a577ff'], [1.0, '#6d3ec4']],
+        textfont=dict(size=11, color="#150a35", family='Inter'),
         showscale=False, xgap=5, ygap=5,
-        hovertemplate="<b>Pegawai:</b> %{y}<br><b>Tunjang:</b> %{x}<br><b>Skor:</b> %{z}%<extra></extra>"
+        hovertemplate="<b>Pegawai:</b> %{y}<br><b>Tunjang:</b> %{x}<br><b>Skor:</b> %{text}<extra></extra>"
     ))
     fig_heat.update_layout(
-        height=380, margin=dict(l=120, r=20, t=20, b=30),
+        height=max(320, 75 + (len(mo_names) * 48)),
+        margin=dict(l=140, r=20, t=20, b=30),
         paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
         xaxis=dict(fixedrange=True, tickfont=dict(size=11, color='#150a35', weight='bold', family='Inter')),
-        yaxis=dict(fixedrange=True, tickfont=dict(size=10, color='#150a35', weight='bold', family='Inter'), autorange="reversed")
+        yaxis=dict(fixedrange=True, tickfont=dict(size=11, color='#150a35', weight='bold', family='Inter'), autorange="reversed")
     )
     heatmap_html = fig_heat.to_html(full_html=False, include_plotlyjs=False, config={'displayModeBar': False})
 
@@ -6604,7 +6669,7 @@ def competency_matrix_insight_view(request):
         'pilihan_klinik': pilihan_klinik,
         'hod_name': hod_name,
         'heatmap_html': heatmap_html,
-        'dept': getattr(request.user.profile, 'department', 'FMS'),
+        'dept': dept,
     }
     return render(request, 'dashboard/competency_insight.html', context)
 

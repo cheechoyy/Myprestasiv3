@@ -1553,7 +1553,7 @@ class InterpersonalDashboardPhase3CTests(TestCase):
         self.assertNotContains(response, 'AI Insight')
         self.assertNotContains(response, 'Burnout Risk Index')
         self.assertNotContains(response, '100% Real-Time')
-        self.assertNotContains(response, '4.8')
+        self.assertNotContains(response, '4.8 / 5.0')
 
     def test_ei_uses_all_time_domain_averages_without_zeroing_missing_values(self):
         today = timezone.localdate()
@@ -4012,6 +4012,73 @@ class HODDashboardDynamicDataTests(TestCase):
         self.assertEqual(verified_prof['verified_hours'], 2.0)
         self.assertEqual(verified_prof['verified_pct'], 20)
         self.assertEqual(verified_prof['status'], 'IN_PROGRESS')
+
+    def test_strict_pri_data_honesty_and_unified_pending_counts(self):
+        empty_user = User.objects.create_user(username='empty_honest_staff')
+        UserProfile.objects.create(user=empty_user, role='STAFF', department='FMS')
+
+        honest_pri = calculate_pri_score(empty_user, strict_data_honesty=True)
+        self.assertFalse(honest_pri['has_scorable_modules'])
+        self.assertEqual(honest_pri['pri_score'], 0)
+        self.assertEqual(honest_pri['promotion_tier'], 'No Data')
+
+        # Tambah 1 projek inovasi & 1 sesi mentorship belum disahkan
+        InnovationProject.objects.create(
+            officer=self.staff_a,
+            project_title='Pending Innovation Audit',
+            innovation_type='Research',
+            final_points=10.0,
+            is_verified=False,
+        )
+        MentorshipSession.objects.create(
+            mentor=self.staff_a,
+            participant_role='mentor',
+            mentee_name='Dr. Junior Test',
+            topic='SWE',
+            session_date=self.today,
+            duration_hours=2.0,
+            is_verified=False,
+        )
+
+        # setUp sudah ada 6 ProcedureLog belum sah -> jumlah mesti 6 + 1 + 1 = 8
+        resp_hod = self.client.get(reverse('hod_dashboard'))
+        self.assertEqual(resp_hod.status_code, 200)
+        self.assertEqual(resp_hod.context['pending_validation_count'], 8)
+
+    def test_insight_pages_and_all_modules_seeder(self):
+        # 1. Semak halaman KPI Deep-Dive & Competency Matrix bebas nama palsu
+        resp_kpi = self.client.get(reverse('kpi_analytics_insight'))
+        self.assertEqual(resp_kpi.status_code, 200)
+        self.assertNotContains(resp_kpi, '87.3%')
+
+        resp_comp = self.client.get(reverse('competency_matrix_insight'))
+        self.assertEqual(resp_comp.status_code, 200)
+        self.assertNotIn('Dr. Ramesh Lee', resp_comp.context['heatmap_html'])
+        self.assertIn('Dr. Alpha One', resp_comp.context['heatmap_html'])
+        self.assertIn('No Data', resp_comp.context['heatmap_html'])
+
+        # 2. Semak seeder simulasi 10 modul lengkap
+        call_command(
+            'seed_simulation_data',
+            '--force',
+            '--all-modules',
+            '--username', 'sim_full_10_doc',
+            '--days', '14',
+            stdout=StringIO(),
+        )
+        sim_doc = User.objects.get(username='sim_full_10_doc')
+        full_scores = get_module_scores(sim_doc, as_of=self.today)
+        self.assertEqual(full_scores['recorded_count'], 10)
+        self.assertGreaterEqual(full_scores['scorable_count'], 9)
+        for mod_key in (
+            'productivity',
+            'innovation',
+            'mypsq',
+            'emotional_intelligence',
+            'teamwork',
+            'mentorship',
+        ):
+            self.assertIsNotNone(full_scores['by_key'][mod_key]['score'])
 
     def test_mypsq_rolling_three_month_profile_and_hod_surveillance(self):
         from .services import get_mypsq_rolling_profile

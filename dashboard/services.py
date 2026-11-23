@@ -54,13 +54,76 @@ def _reflection_composite(reflection):
     return sum(values) / len(values) if values else 0.0
 
 
-def calculate_pri_score(user):
+def calculate_pri_score(user, strict_data_honesty=False):
     """
     Enjin Pengira Skor Bersepadu MyPrestasi berasaskan 3 Tunjang Utama:
     1. Clinical Excellence (4 Sub-modul)
     2. Operational (2 Sub-modul)
     3. Interpersonal Excellence (4 Sub-modul)
+
+    Apabila ``strict_data_honesty=True``, skor tunjang dan PRI dikira
+    sepenuhnya daripada modul sebenar dalam ``get_module_scores(user)``
+    tanpa sebarang nilai fallback rekaan.
     """
+    if strict_data_honesty:
+        mod_data = get_module_scores(user)
+        by_key = mod_data['by_key']
+        cpd_trajectory = by_key['cpd'].get('breakdown') or build_cpd_trajectory(user)
+
+        def _pillar_avg(keys):
+            vals = [
+                float(by_key[k]['score'])
+                for k in keys
+                if by_key.get(k) and by_key[k]['score'] is not None
+            ]
+            return int(round(sum(vals) / len(vals))) if vals else None
+
+        clin_avg = _pillar_avg(['clinical_delivery', 'documentation', 'cpd', 'policies'])
+        ops_avg = _pillar_avg(['productivity', 'innovation'])
+        interp_avg = _pillar_avg(['mypsq', 'emotional_intelligence', 'teamwork', 'mentorship'])
+
+        weighted_pillars = [
+            (0.40, clin_avg),
+            (0.30, ops_avg),
+            (0.30, interp_avg),
+        ]
+        active_pillars = [(w, s) for w, s in weighted_pillars if s is not None]
+        if active_pillars:
+            total_w = sum(w for w, _s in active_pillars)
+            pri_val = int(round(sum(w * s for w, s in active_pillars) / total_w))
+        else:
+            pri_val = 0
+
+        if not active_pillars:
+            tier = "No Data"
+            color = "#64748b"
+            next_grade = "Awaiting Module Evidence"
+        elif pri_val >= 85:
+            tier = "Tier 1: Fast-Track Candidate"
+            color = "#16a34a"
+            next_grade = "UD48 (Fast-Track)"
+        elif pri_val >= 70:
+            tier = "Tier 2: On-Track (Time-Based)"
+            color = "#d97706"
+            next_grade = "UD48 (Time-Based)"
+        else:
+            tier = "Tier 3: Action Required"
+            color = "#6d3ec4"
+            next_grade = "UD48 (Deferred)"
+
+        cpd_raw = by_key['cpd']['score']
+        return {
+            'score_clinical': clin_avg if clin_avg is not None else 0,
+            'score_operational': ops_avg if ops_avg is not None else 0,
+            'score_interpersonal': interp_avg if interp_avg is not None else 0,
+            'score_cpd': int(round(cpd_raw)) if cpd_raw is not None else None,
+            'cpd_trajectory': cpd_trajectory,
+            'pri_score': pri_val,
+            'has_scorable_modules': bool(active_pillars),
+            'promotion_tier': tier,
+            'promotion_color': color,
+            'next_grade': next_grade,
+        }
 
     # ==========================================
     # TUNJANG 1: CLINICAL EXCELLENCE (4 Sub-modul)
