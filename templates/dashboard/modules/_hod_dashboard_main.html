@@ -421,7 +421,7 @@
 
 <div class="hod-bento-grid">
     {% for card in hod_module_scorecards %}
-    <a href="{% url card.url_name %}?dept={{ dept|default:'FMS' }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor|urlencode }}{% endif %}&tab={{ card.tab_name }}"
+    <a href="{% url card.url_name|default:'cts_module' %}?dept={{ dept|default:'FMS' }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor|urlencode }}{% endif %}&tab={{ card.tab_name|default:'Skills' }}"
        class="hod-bento-card"
        style="border: 1.5px solid {% if card.tier == 'ALERT' %}#fecaca; background: #fffafa;{% elif card.tier == 'WARN' %}#fde68a; background: #fffdf5;{% elif card.tier == 'INFO' %}#d8c7f4;{% else %}#e7dff2;{% endif %}">
         <div>

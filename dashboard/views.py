@@ -565,24 +565,31 @@ def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
 
     hod_card_meta = {
         'clinical_delivery': ('CLINICAL', 'cts_module', 'Skills', 'Audit Klinikal ➔'),
+        'skills': ('CLINICAL', 'cts_module', 'Skills', 'Audit Klinikal ➔'),
         'documentation': ('CLINICAL', 'cts_module', 'Documentation', 'Audit SLA ➔'),
         'cpd': ('CLINICAL', 'cts_module', 'Knowledge', 'Semak CPD ➔'),
+        'knowledge': ('CLINICAL', 'cts_module', 'Knowledge', 'Semak CPD ➔'),
         'policies': ('CLINICAL', 'cts_module', 'Policies', 'Audit Polisi ➔'),
         'productivity': ('OPERATIONAL', 'operational_module', 'Productivity', 'Semak EWMA ➔'),
         'innovation': ('OPERATIONAL', 'operational_module', 'Innovation', 'Sah Inovasi ➔'),
         'mypsq': ('INTERPERSONAL', 'interpersonal_module', 'Patient', 'Lihat MyPSQ ➔'),
+        'patient': ('INTERPERSONAL', 'interpersonal_module', 'Patient', 'Lihat MyPSQ ➔'),
         'emotional_intelligence': ('INTERPERSONAL', 'interpersonal_module', 'EI', 'Pantau EI ➔'),
+        'ei': ('INTERPERSONAL', 'interpersonal_module', 'EI', 'Pantau EI ➔'),
         'teamwork': ('INTERPERSONAL', 'interpersonal_module', 'Teamwork', 'Lihat Kudos ➔'),
         'mentorship': ('INTERPERSONAL', 'interpersonal_module', 'Mentorship', 'Sah Latihan ➔'),
     }
+    hod_card_fallback = ('MODULE', 'cts_module', 'Skills', 'Buka ➔')
     total_cohort_staff = len(staff_users)
 
     cards = []
     for key, label in MODULE_ORDER:
         bucket = buckets[key]
         pillar, url_name, tab_name, cta = hod_card_meta.get(
-            key, ('MODULE', 'cts_module', 'Skills', 'Buka ➔')
+            key, hod_card_fallback
         )
+        if not url_name:
+            pillar, url_name, tab_name, cta = hod_card_fallback
         low_count = bucket['low_count']
         pending_staff_count = bucket['pending_staff_count']
 
