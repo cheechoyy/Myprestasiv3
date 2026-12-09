@@ -108,17 +108,17 @@ def _build_productivity_rows(rng, start_date, days):
 
 def _build_cpd_rows(days, today):
     specs = (
-        (20, 'APPROVED', 'CME Workshop', 'INTERNAL_MEDICINE',
+        (20, 'APPROVED', 'CME Workshop', 'NCD',
          'TWO AND A HALF DAYS OR MORE', 'ATTENDEE', 0.85),
-        (12, 'APPROVED', 'Workshop', 'SURGERY',
+        (12, 'APPROVED', 'Workshop', 'NCD',
          'ONE AND A HALF DAYS', 'ATTENDEE', 0.60),
-        (8, 'APPROVED', 'Online Quiz', 'PAEDIATRICS',
+        (8, 'APPROVED', 'Online Quiz', 'CHILD_ADOLESCENT',
          'FULL DAY', 'ATTENDEE', 0.35),
-        (13, 'PENDING', 'CME', 'GERIATRIC',
+        (13, 'PENDING', 'CME', 'GERIATRIC_PALLIATIVE',
          'FULL DAY', 'PRESENTER', 0.20),
         (4, 'REJECTED', 'Conference', 'MENTAL_HEALTH',
          'HALF DAY', 'ATTENDEE', 0.10),
-        (8, 'APPROVED', 'CME Workshop', 'MATERNAL_CHILD_HEALTH',
+        (8, 'APPROVED', 'CME Workshop', 'WOMENS_HEALTH',
          'FULL DAY', 'ATTENDEE', 0.05),
     )
     topics = (
@@ -319,9 +319,12 @@ class Command(BaseCommand):
             profile, _ = UserProfile.objects.get_or_create(user=user)
             profile.role = 'STAFF'
             profile.department = department
-            profile.assigned_facility = 'Simulation Clinic'
-            profile.assigned_state = 'Selangor'
-            profile.phone_number = '+60000000000'
+            if not profile.assigned_facility:
+                profile.assigned_facility = 'Simulation Clinic'
+            if not profile.assigned_state:
+                profile.assigned_state = 'Selangor'
+            if not profile.phone_number:
+                profile.phone_number = '+60000000000'
             profile.save()
 
             if options['reset']:

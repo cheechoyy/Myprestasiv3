@@ -5,6 +5,7 @@ Django settings for config project.
 from pathlib import Path
 import os
 from decouple import config
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -15,6 +16,24 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-your-secret-key-chang
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
+
+# PDPA pseudonymisation key. Keep this separate from SECRET_KEY in production.
+PATIENT_HASH_PEPPER = config('PATIENT_HASH_PEPPER', default='').strip()
+PATIENT_HASH_KEY_VERSION = 'v1'
+PATIENT_HASH_LEGACY_READ = config(
+    'PATIENT_HASH_LEGACY_READ',
+    default=True,
+    cast=bool,
+)
+if not PATIENT_HASH_PEPPER:
+    if DEBUG:
+        # Development-only fallback. Production must provide an explicit
+        # PATIENT_HASH_PEPPER environment variable.
+        PATIENT_HASH_PEPPER = f'dev-patient-pepper::{SECRET_KEY}'
+    else:
+        raise ImproperlyConfigured(
+            'PATIENT_HASH_PEPPER mesti ditetapkan apabila DEBUG=False.'
+        )
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='127.0.0.1,localhost,cheechoyy.pythonanywhere.com', cast=lambda v: [s.strip() for s in v.split(',')])
 

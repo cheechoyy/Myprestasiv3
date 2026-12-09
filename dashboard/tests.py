@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 import tempfile
@@ -6,6 +7,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -30,6 +32,12 @@ from .models import (
     ProcedureLog,
     ProductivityLog,
     UserProfile,
+)
+from .privacy import (
+    hash_patient_ref,
+    legacy_sha256_patient_ref,
+    normalise_patient_identifier,
+    patient_lookup_tokens,
 )
 from .services import (
     _kkm_hba1c_result,
@@ -100,7 +108,7 @@ class DocumentationLogPhase2Tests(TestCase):
             'System/Network down — Server downtime',
         )
         self.assertTrue(log.is_ontime)
-        self.assertTrue(log.patient_id.startswith('REF-'))
+        self.assertTrue(log.patient_id.startswith('REF2-'))
 
     def test_documentation_uses_null_for_optional_fields(self):
         response = self.client.post(
@@ -123,6 +131,98 @@ class DocumentationLogPhase2Tests(TestCase):
         self.assertIsNone(log.delay_reason_remarks)
         self.assertIsNone(log.reason_for_delay)
         self.assertTrue(log.is_ontime)
+
+
+class PatientPrivacyTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='privacy_test_user')
+        UserProfile.objects.create(
+            user=self.user,
+            role='STAFF',
+            department='CTS',
+        )
+        self.client.force_login(self.user)
+
+    def test_hash_is_deterministic_hmac_token(self):
+        first = hash_patient_ref('680718-01-2337')
+        second = hash_patient_ref('680718-01-2337')
+
+        self.assertEqual(first, second)
+        self.assertRegex(first, r'^REF2-[0-9A-F]{32}$')
+
+    def test_different_pepper_changes_token(self):
+        with self.settings(PATIENT_HASH_PEPPER='pepper-one'):
+            first = hash_patient_ref('RN123456')
+        with self.settings(PATIENT_HASH_PEPPER='pepper-two'):
+            second = hash_patient_ref('RN123456')
+
+        self.assertNotEqual(first, second)
+
+    def test_nric_with_and_without_dashes_normalises_to_same_token(self):
+        dashed = '680718-01-2337'
+        plain = '680718012337'
+
+        self.assertEqual(
+            normalise_patient_identifier(dashed),
+            normalise_patient_identifier(plain),
+        )
+        self.assertEqual(
+            hash_patient_ref(dashed),
+            hash_patient_ref(plain),
+        )
+
+    def test_blank_identifier_uses_unique_case_token(self):
+        first = hash_patient_ref('')
+        second = hash_patient_ref(None)
+
+        self.assertRegex(first, r'^CASE-[0-9A-F]{24}$')
+        self.assertRegex(second, r'^CASE-[0-9A-F]{24}$')
+        self.assertNotEqual(first, second)
+
+    def test_lookup_tokens_support_ref2_legacy_ref_and_raw(self):
+        raw = 'RN-123456'
+        legacy = 'REF-' + hashlib.sha256(
+            raw.upper().encode('utf-8')
+        ).hexdigest()[:16].upper()
+
+        tokens = patient_lookup_tokens(raw)
+
+        self.assertIn(hash_patient_ref(raw), tokens)
+        self.assertIn(legacy, tokens)
+        self.assertIn(raw, tokens)
+        self.assertEqual(legacy_sha256_patient_ref(raw), legacy)
+
+    def test_documentation_success_message_and_str_do_not_expose_raw_id(self):
+        raw = 'RN-SECRET-123'
+        response = self.client.post(
+            reverse('staff_dashboard') + '?section=Documentation',
+            {
+                'form_type': 'doc',
+                'patient_id': raw,
+                'encounter_at': '2026-10-20T09:00',
+                'completed_at': '2026-10-20T11:30',
+            },
+        )
+
+        log = DocumentationLog.objects.get(officer=self.user)
+        message_text = ' '.join(
+            str(message) for message in get_messages(response.wsgi_request)
+        )
+
+        self.assertIn('REF2-', log.patient_id)
+        self.assertNotIn(raw, log.patient_id)
+        self.assertNotIn(raw, str(log))
+        self.assertIn(log.patient_id, message_text)
+        self.assertNotIn(raw, message_text)
+
+    def test_legacy_raw_documentation_id_is_redacted_in_str(self):
+        log = DocumentationLog(
+            officer=self.user,
+            patient_id='RN-RAW-LEGACY-999',
+        )
+
+        self.assertNotIn('RN-RAW-LEGACY-999', str(log))
+        self.assertIn('[REDACTED]', str(log))
 
 
 class CPDClaimPhase2Tests(TestCase):
@@ -152,7 +252,7 @@ class CPDClaimPhase2Tests(TestCase):
             'form_type': 'cpd',
             'tajuk': 'Advanced Cardiac Life Support',
             'category': 'A2 - Seminar / Workshop',
-            'kkm_domain': 'INTERNAL_MEDICINE',
+            'kkm_domain': 'NCD',
             'sub_category': 'ONE AND A HALF DAYS',
             'role': 'ATTENDEE',
             'start_date': '2026-10-10',
@@ -178,7 +278,7 @@ class CPDClaimPhase2Tests(TestCase):
         claim = CPDClaim.objects.get(officer=self.user)
         self.assertEqual(claim.end_date, date(2026, 10, 12))
         self.assertEqual(claim.status, 'PENDING')
-        self.assertEqual(claim.kkm_domain, 'INTERNAL_MEDICINE')
+        self.assertEqual(claim.kkm_domain, 'NCD')
         self.assertEqual(claim.points, 12)
         self.assertTrue(claim.certificate.name.startswith('cpd_certificates/'))
         self.assertTrue(
@@ -324,7 +424,7 @@ class CPDClaimPhase2Tests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'KKM Core Domain')
-        self.assertContains(response, 'value="MATERNAL_CHILD_HEALTH"')
+        self.assertContains(response, 'value="WOMENS_HEALTH"')
         self.assertContains(response, 'Rare (1.5x)')
         self.assertContains(response, 'TWO AND A HALF DAYS OR MORE')
         self.assertContains(response, 'Presenter / Speaker (+5 mata)')
@@ -338,7 +438,7 @@ class CPDClaimModelTests(TestCase):
         claim = CPDClaim.objects.create(
             officer=self.user,
             topic='Geriatric Update',
-            kkm_domain='GERIATRIC',
+            kkm_domain='GERIATRIC_PALLIATIVE',
             sub_category='HALF DAY',
             role='PRESENTER',
             event_date=date(2026, 3, 1),
@@ -397,30 +497,32 @@ class CPDCompositeScoringTests(TestCase):
         self.assertFalse(trajectory['has_eligible_claims'])
 
     def test_points_and_weighted_coverage_form_60_40_composite(self):
-        self._claim('INTERNAL_MEDICINE', 30)
-        self._claim('GERIATRIC', 20)
+        self._claim('NCD', 30)
+        self._claim('GERIATRIC_PALLIATIVE', 20)
 
         trajectory = build_cpd_trajectory(self.user, as_of=self.as_of)
 
         self.assertEqual(trajectory['points']['approved'], 50)
         self.assertEqual(trajectory['points']['pct'], 100.0)
-        self.assertEqual(trajectory['coverage']['weighted_pct'], 33.3)
+        self.assertEqual(trajectory['coverage']['weighted_pct'], 31.2)
         self.assertEqual(trajectory['coverage']['unweighted_pct'], 33.3)
-        self.assertEqual(trajectory['score']['final'], 73.3)
+        self.assertEqual(trajectory['score']['final'], 72.5)
         self.assertEqual(
             trajectory['score']['points_component'], 60.0
         )
         self.assertEqual(
-            trajectory['score']['coverage_component'], 13.3
+            trajectory['score']['coverage_component'], 12.5
         )
 
     def test_rare_domain_weight_applies_only_to_coverage(self):
         internal_user = User.objects.create_user(username='cpd_internal_user')
         rare_user = User.objects.create_user(username='cpd_rare_user')
         internal = self._claim(
-            'INTERNAL_MEDICINE', 10, officer=internal_user
+            'NCD', 10, officer=internal_user
         )
-        rare = self._claim('GERIATRIC', 10, officer=rare_user)
+        rare = self._claim(
+            'GERIATRIC_PALLIATIVE', 10, officer=rare_user
+        )
 
         internal_trajectory = build_cpd_trajectory(
             internal_user, as_of=self.as_of
@@ -435,10 +537,10 @@ class CPDCompositeScoringTests(TestCase):
             rare_trajectory['points']['pct'],
         )
         self.assertEqual(
-            internal_trajectory['coverage']['weighted_pct'], 13.3
+            internal_trajectory['coverage']['weighted_pct'], 12.5
         )
         self.assertEqual(
-            rare_trajectory['coverage']['weighted_pct'], 20.0
+            rare_trajectory['coverage']['weighted_pct'], 18.8
         )
         self.assertGreater(
             rare_trajectory['score']['final'],
@@ -446,13 +548,13 @@ class CPDCompositeScoringTests(TestCase):
         )
         rare_domain = next(
             domain for domain in rare_trajectory['per_domain']
-            if domain['code'] == 'GERIATRIC'
+            if domain['code'] == 'GERIATRIC_PALLIATIVE'
         )
         self.assertTrue(rare_domain['is_rare'])
         self.assertEqual(rare_domain['weight'], 1.5)
 
     def test_legacy_claim_is_not_counted(self):
-        self._claim('INTERNAL_MEDICINE', 10)
+        self._claim('NCD', 10)
         self._claim(None, 50)
 
         trajectory = build_cpd_trajectory(self.user, as_of=self.as_of)
@@ -460,10 +562,21 @@ class CPDCompositeScoringTests(TestCase):
         self.assertEqual(trajectory['legacy_ignored_count'], 1)
         self.assertEqual(trajectory['legacy_ignored_total'], 1)
         self.assertEqual(trajectory['points']['approved'], 10)
-        self.assertEqual(trajectory['score']['final'], 17.3)
+        self.assertEqual(trajectory['score']['final'], 17.0)
+
+    def test_unknown_domain_is_counted_as_legacy_ignored(self):
+        self._claim('UNKNOWN_LEGACY_CODE', 15)
+        self._claim('NCD', 10)
+
+        trajectory = build_cpd_trajectory(self.user, as_of=self.as_of)
+
+        self.assertEqual(trajectory['legacy_ignored_count'], 1)
+        self.assertEqual(trajectory['legacy_ignored_total'], 1)
+        self.assertEqual(trajectory['points']['approved'], 10)
+        self.assertEqual(trajectory['score']['final'], 17.0)
 
     def test_pending_only_has_no_final_score(self):
-        self._claim('SURGERY', 20, status='PENDING')
+        self._claim('NCD', 20, status='PENDING')
 
         trajectory = build_cpd_trajectory(self.user, as_of=self.as_of)
 
@@ -703,6 +816,13 @@ class ClinicalProcedurePhase2Tests(TestCase):
         self.assertIsNone(log.hba1c_percent)
         self.assertIsNone(log.ldl_mmol_l)
         self.assertIsNone(log.patient_ref)
+
+    def test_anonymous_procedure_creates_case_uuid_token(self):
+        response = self._post_cts()
+
+        self.assertEqual(response.status_code, 302)
+        log = DocumentationLog.objects.get(officer=self.user)
+        self.assertRegex(log.patient_id, r'^CASE-[0-9A-F]{24}$')
 
     def test_cts_target_achieved_remains_none_and_success_is_true(self):
         response = self._post_cts()
@@ -2248,12 +2368,12 @@ class ModuleScoreEngineTests(TestCase):
         )
 
         for domain in (
-            'INTERNAL_MEDICINE',
-            'SURGERY',
-            'PAEDIATRICS',
-            'GERIATRIC',
+            'NCD',
+            'CHILD_ADOLESCENT',
+            'GERIATRIC_PALLIATIVE',
             'MENTAL_HEALTH',
-            'MATERNAL_CHILD_HEALTH',
+            'WOMENS_HEALTH',
+            'COMMUNICABLE_DISEASE',
         ):
             CPDClaim.objects.create(
                 officer=self.user,
@@ -2266,7 +2386,7 @@ class ModuleScoreEngineTests(TestCase):
         CPDClaim.objects.create(
             officer=self.user,
             topic='Pending CPD',
-            kkm_domain='INTERNAL_MEDICINE',
+            kkm_domain='NCD',
             points=20,
             event_date=self.today,
             status='PENDING',
@@ -2274,7 +2394,7 @@ class ModuleScoreEngineTests(TestCase):
         CPDClaim.objects.create(
             officer=self.user,
             topic='Rejected CPD',
-            kkm_domain='SURGERY',
+            kkm_domain='NCD',
             points=10,
             event_date=self.today,
             status='REJECTED',
@@ -2645,7 +2765,7 @@ class SimulationSeederTests(TestCase):
         self.assertIsNotNone(
             scores['by_key']['productivity']['score']
         )
-        self.assertEqual(scores['by_key']['cpd']['score'], 81.6)
+        self.assertEqual(scores['by_key']['cpd']['score'], 77.6)
 
         self.assertIn('SEEDED', output)
         self.assertIn('Module scores', output)
@@ -2731,7 +2851,7 @@ class StaffDataSeederTests(TestCase):
         self.assertEqual(claims.count(), 4)
         self.assertEqual(
             {claim.kkm_domain for claim in claims},
-            {'INTERNAL_MEDICINE', 'SURGERY', 'PAEDIATRICS', 'GERIATRIC'},
+            {'NCD', 'CHILD_ADOLESCENT', 'GERIATRIC_PALLIATIVE'},
         )
         self.assertTrue(all(claim.sub_category for claim in claims))
         self.assertEqual(
@@ -3254,44 +3374,51 @@ class StaffCusumPerformanceCardTests(TestCase):
             metadata=metadata if metadata is not None else {},
         )
 
+    def _cusum_card(self, response):
+        html = response.content.decode('utf-8')
+        self.assertIn('data-testid="cusum-card"', html)
+        card = html.split('data-testid="cusum-card"', 1)[1]
+        return card.split('<!-- POLICY COMPLIANCE BAR -->', 1)[0]
+
     def test_in_control_with_late_and_pending_notes_is_not_green(self):
         self._snapshot(metadata={'late_count': 1, 'pending_count': 2})
 
         response = self.client.get(self.url)
+        card = self._cusum_card(response)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['cusum_late_count'], 1)
         self.assertEqual(response.context['cusum_pending_count'], 2)
-        self.assertContains(response, 'Perlu Perhatian')
-        self.assertContains(
-            response, 'Anda ada <b>1</b> nota lewat SLA 4 jam.'
-        )
-        self.assertContains(response, 'nota masih belum ditandatangani.')
-        self.assertContains(response, 'background: #d97706; width:')
-        self.assertNotContains(response, '#dcfce7')
+        self.assertIn('Perlu Perhatian', card)
+        self.assertIn('Anda ada <b>1</b> nota lewat SLA 4 jam.', card)
+        self.assertIn('nota masih belum ditandatangani.', card)
+        self.assertIn('background: #d97706; width:', card)
+        self.assertNotIn('#dcfce7', card)
 
     def test_snapshot_without_metadata_keys_defaults_to_zero(self):
         self._snapshot(metadata={'as_of': '2026-06-30'})
 
         response = self.client.get(self.url)
+        card = self._cusum_card(response)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['cusum_late_count'], 0)
         self.assertEqual(response.context['cusum_pending_count'], 0)
-        self.assertContains(response, '● In Control')
-        self.assertContains(response, '#dcfce7')
-        self.assertNotContains(response, 'nota lewat SLA 4 jam')
-        self.assertNotContains(response, 'belum ditandatangani')
+        self.assertIn('● In Control', card)
+        self.assertIn('#dcfce7', card)
+        self.assertNotIn('nota lewat SLA 4 jam', card)
+        self.assertNotIn('belum ditandatangani', card)
 
     def test_clean_in_control_remains_green(self):
         self._snapshot(metadata={'late_count': 0, 'pending_count': 0})
 
         response = self.client.get(self.url)
+        card = self._cusum_card(response)
 
-        self.assertContains(response, '● In Control')
-        self.assertContains(response, '#dcfce7')
-        self.assertContains(response, 'background: #16a34a; width:')
-        self.assertNotContains(response, 'Perlu Perhatian')
+        self.assertIn('● In Control', card)
+        self.assertIn('#dcfce7', card)
+        self.assertIn('background: #16a34a; width:', card)
+        self.assertNotIn('Perlu Perhatian', card)
 
     def test_alert_state_remains_red(self):
         self._snapshot(state='ALERT', metadata={
@@ -3300,10 +3427,11 @@ class StaffCusumPerformanceCardTests(TestCase):
         })
 
         response = self.client.get(self.url)
+        card = self._cusum_card(response)
 
-        self.assertContains(response, '● Alert')
-        self.assertContains(response, '#fee2e2')
-        self.assertNotContains(response, 'Perlu Perhatian')
+        self.assertIn('● Alert', card)
+        self.assertIn('#fee2e2', card)
+        self.assertNotIn('Perlu Perhatian', card)
 
     def test_watch_state_remains_yellow(self):
         self._snapshot(state='WATCH', metadata={
@@ -3312,9 +3440,10 @@ class StaffCusumPerformanceCardTests(TestCase):
         })
 
         response = self.client.get(self.url)
+        card = self._cusum_card(response)
 
-        self.assertContains(response, '● Watch')
-        self.assertContains(response, 'background: #d97706; width:')
+        self.assertIn('● Watch', card)
+        self.assertIn('background: #d97706; width:', card)
 
 
 class KKMHba1cClinicalDeliveryTests(TestCase):
@@ -3577,7 +3706,7 @@ class HODDashboardDynamicDataTests(TestCase):
             CPDClaim.objects.create(
                 officer=staff,
                 topic='Internal Medicine CME',
-                kkm_domain='INTERNAL_MEDICINE',
+                kkm_domain='NCD',
                 points=30,
                 event_date=self.today,
                 status='APPROVED',
@@ -3585,7 +3714,7 @@ class HODDashboardDynamicDataTests(TestCase):
             CPDClaim.objects.create(
                 officer=staff,
                 topic='Geriatric CME',
-                kkm_domain='GERIATRIC',
+                kkm_domain='GERIATRIC_PALLIATIVE',
                 points=20,
                 event_date=self.today,
                 status='APPROVED',
@@ -3606,9 +3735,9 @@ class HODDashboardDynamicDataTests(TestCase):
         self.assertEqual(response.context['cpd_metrics']['approved_pts'], 50)
         self.assertEqual(response.context['cpd_metrics']['covered_count'], 2)
         self.assertEqual(response.context['cpd_metrics']['core_total'], 6)
-        self.assertEqual(response.context['cpd_metrics']['coverage_pct'], 33.3)
+        self.assertEqual(response.context['cpd_metrics']['coverage_pct'], 31.2)
         self.assertEqual(response.context['cpd_metrics']['legacy_count'], 1)
-        self.assertEqual(response.context['cpd_score'], 73.3)
+        self.assertEqual(response.context['cpd_score'], 72.5)
         self.assertContains(response, 'Liputan Domain:')
         self.assertContains(response, '60% Mata + 40% Coverage')
         self.assertContains(response, 'Legacy — Not Counted')
@@ -3692,7 +3821,7 @@ class HODDashboardDynamicDataTests(TestCase):
         CPDClaim.objects.create(
             officer=self.staff_a,
             topic='IN-SCOPE CPD',
-            kkm_domain='INTERNAL_MEDICINE',
+            kkm_domain='NCD',
             points=10,
             event_date=self.today,
             status='PENDING',
@@ -3700,7 +3829,7 @@ class HODDashboardDynamicDataTests(TestCase):
         CPDClaim.objects.create(
             officer=outsider,
             topic='OUT-OF-SCOPE CPD',
-            kkm_domain='INTERNAL_MEDICINE',
+            kkm_domain='NCD',
             points=10,
             event_date=self.today,
             status='PENDING',
@@ -4079,6 +4208,47 @@ class HODDashboardDynamicDataTests(TestCase):
             'mentorship',
         ):
             self.assertIsNotNone(full_scores['by_key'][mod_key]['score'])
+
+    def test_staff_topbar_calendar_inbox_and_notifications_are_live(self):
+        # 1. Keadaan kosong: tiada mesej atau amaran palsu
+        self.client.force_login(self.staff_a)
+        resp_empty = self.client.get(reverse('staff_dashboard'))
+        self.assertEqual(resp_empty.status_code, 200)
+        self.assertNotContains(resp_empty, 'Dr. Siti Nurhaliza')
+        self.assertNotContains(resp_empty, 'Dr. Ahmad Kamil')
+        self.assertNotContains(resp_empty, 'Main Hospital Lab')
+        self.assertEqual(resp_empty.context['inbox_unread_count'], 0)
+        self.assertEqual(resp_empty.context['notification_alert_count'], 0)
+
+        # 2. Cipta interaksi sebenar: mesej HOD, Peer Kudos & kes dokumentasi SLA 4-jam
+        HODFeedback.objects.create(
+            sender_hod=self.hod,
+            receiver_staff=self.staff_a,
+            module_reference='Teamwork & Kudos',
+            message_text='Tahniah atas kerjasama konsultasi FMS minggu ini.',
+        )
+        PeerKudos.objects.create(
+            sender=self.staff_b,
+            receiver=self.staff_a,
+            category='Consultation based on subspecialty/AOI',
+            points=5,
+            message='Terima kasih bantu rujukan kes T2DM.',
+        )
+        DocumentationLog.objects.create(
+            officer=self.staff_a,
+            patient_id='RN-SLA-8899',
+            encounter_at=timezone.now() - timedelta(hours=1),
+            is_completed=False,
+        )
+
+        resp_live = self.client.get(reverse('staff_dashboard'))
+        self.assertEqual(resp_live.status_code, 200)
+        self.assertEqual(resp_live.context['inbox_unread_count'], 2)
+        self.assertEqual(resp_live.context['notification_alert_count'], 1)
+        self.assertGreaterEqual(resp_live.context['calendar_events_count'], 2)
+        self.assertContains(resp_live, 'Tahniah atas kerjasama konsultasi FMS minggu ini.')
+        self.assertContains(resp_live, 'Terima kasih bantu rujukan kes T2DM.')
+        self.assertContains(resp_live, 'RN-SLA-8899')
 
     def test_mypsq_rolling_three_month_profile_and_hod_surveillance(self):
         from .services import get_mypsq_rolling_profile

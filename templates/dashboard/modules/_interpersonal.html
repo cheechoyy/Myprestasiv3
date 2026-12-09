@@ -23,16 +23,20 @@
 
             <div class="tabs-nav">
                 <div class="tab-btn active" onclick="openTab(event, 'tab-px')">
-                    Patient Satisfaction
+                    <span>Patient Satisfaction</span>
+                    {% with a=staff_module_alerts.mypsq %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
                 <div class="tab-btn" onclick="openTab(event, 'tab-ei')">
-                    Stress Management
+                    <span>Stress Management</span>
+                    {% with a=staff_module_alerts.emotional_intelligence %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
                 <div class="tab-btn" onclick="openTab(event, 'tab-team')">
-                    Teamwork & Collaboration
+                    <span>Teamwork &amp; Collaboration</span>
+                    {% with a=staff_module_alerts.teamwork %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
                 <div class="tab-btn" onclick="openTab(event, 'tab-mentor')">
-                    Training & Mentorship
+                    <span>Training &amp; Mentorship</span>
+                    {% with a=staff_module_alerts.mentorship %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
             </div>
 

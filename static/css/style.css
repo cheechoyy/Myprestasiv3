@@ -787,33 +787,35 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="date"]:focus, 
 /* Satu scroll sahaja: buang scroll dalaman kad borang */
 :is(.clinical-page, .operational-page, .interpersonal-page) .tab-content { max-height: none !important; overflow: visible !important; padding: 28px; }
 
-/* Tab: gaya formal bergaris bawah (seperti borang rasmi) */
+/* Tab: gaya formal bergaris bawah (seragam dengan Portal HOD) */
 :is(.clinical-page, .operational-page, .interpersonal-page) .tabs-nav {
-    display: flex; flex-wrap: wrap; gap: 0; padding: 0 4px;
-    background: transparent; border: none; border-bottom: 1px solid #d8d3e6;
-    border-radius: 0; box-shadow: none; margin-bottom: 20px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 22px; padding: 0 4px;
+    background: transparent; border: none; border-bottom: 1.5px solid #e7dff2;
+    border-radius: 0; box-shadow: none; margin-bottom: 20px; overflow: visible;
 }
 :is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn {
-    flex: 0 0 auto; min-width: 0; height: 46px; padding: 0 22px; margin-bottom: -1px;
-    background: transparent; border: none; border-bottom: 3px solid transparent; border-radius: 0;
-    color: #64748b; font-size: 13px; font-weight: 700; letter-spacing: 0.2px;
-    box-shadow: none; transition: color 0.15s, border-color 0.15s;
+    flex: 0 0 auto; min-width: 0; height: auto; padding: 14px 2px 13px 2px; margin-bottom: -1.5px;
+    background: transparent !important; border: none !important; border-bottom: 3px solid transparent !important; border-radius: 0 !important;
+    color: #6f628b; font-size: 13px; font-weight: 600; letter-spacing: 0.2px;
+    box-shadow: none !important; transition: color 0.18s ease, border-color 0.18s ease;
 }
 :is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn svg { opacity: 0.8; }
-:is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn:hover { background: transparent; color: #150a35; border-bottom-color: #d8c7f4; transform: none; }
-:is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn.active { 
-    background: #6d3ec4 !important; 
-    color: #ffffff !important; 
-    border: 1px solid #6d3ec4 !important; 
-    border-radius: 8px !important;
-    box-shadow: 0 4px 12px rgba(109, 62, 196, 0.25) !important; 
+:is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn:hover { background: transparent !important; color: #150a35; border-bottom-color: #d8c7f4 !important; transform: none; }
+:is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn.active {
+    background: transparent !important;
+    color: #6d3ec4 !important;
+    font-weight: 800;
+    border: none !important;
+    border-bottom: 3px solid #6d3ec4 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
 }
-:is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn.active svg { color: #5528a6; opacity: 1; }
+:is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn.active svg { color: #6d3ec4; opacity: 1; }
 
 /* Tab digabungkan dengan kad borang: satu kotak (tab di atas, borang di bawah) */
 :is(.clinical-page, .operational-page, .interpersonal-page) .tabs-nav {
-    background: #ffffff; padding: 0 18px; margin-bottom: 0;
-    border: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
+    background: #ffffff; padding: 0 24px; margin-bottom: 0;
+    border: 1px solid #e2e8f0; border-bottom: 1.5px solid #e7dff2;
     border-radius: 16px 16px 0 0;
 }
 :is(.clinical-page, .operational-page, .interpersonal-page) .tab-content { margin-top: 0; border-top: none; border-radius: 0 0 16px 16px; }
@@ -951,13 +953,15 @@ html.dark .slider { background-color: #3a3060; }
 /* Tab */
 html.dark :is(.clinical-page, .operational-page, .interpersonal-page) .tabs-nav { background: var(--dk-surface) !important; border-color: var(--dk-border) !important; }
 html.dark .tab-btn { color: var(--dk-muted) !important; }
-html.dark .tab-btn.active { 
-    background: #6d3ec4 !important; 
-    color: #ffffff !important; 
-    border-color: #a577ff !important; 
+html.dark :is(.clinical-page, .operational-page, .interpersonal-page) .tab-btn.active,
+html.dark .tab-btn.active {
+    background: transparent !important;
+    color: var(--dk-accent) !important;
+    border-color: transparent !important;
+    border-bottom: 3px solid var(--dk-accent) !important;
 }
-html.dark .tab-btn:hover:not(.active) { 
-    color: var(--dk-text) !important; 
+html.dark .tab-btn:hover:not(.active) {
+    color: var(--dk-text) !important;
 }
 html.dark .operational-page #innov-selector { border-color: var(--dk-border); }
 html.dark .operational-page #innov-selector .sm-radio.active { color: var(--dk-text) !important; border-bottom-color: var(--dk-accent) !important; }

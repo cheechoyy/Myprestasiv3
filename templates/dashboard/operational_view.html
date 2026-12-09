@@ -23,105 +23,21 @@
         {% include 'dashboard/components/_hod_header.html' with hide_page_title=True %}
 
 
-        <div class="page-header">
-            <h1 style="font-size: 24px; margin-bottom: 0; display: flex; align-items: center; gap: 10px;">
-                <svg style="width: 26px; height: 26px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-                {% if dept == 'FMS' %}
-                    Family Medicine Specialist (FMS)
-                {% else %}
-                    Cardiothoracic Surgery (CTS)
-                {% endif %}
-            </h1>
-        </div>
-        <p style="color:#a577ff; margin-bottom: 10px; font-size: 13px; font-weight: 600;">Please select an evaluation sub-module below:</p>
+        {% include 'dashboard/components/_hod_eval_header.html' %}
 
-        <div class="sub-modules-nav" style="margin-bottom: 10px;">
-            <a href="{% url 'cts_module' %}?dept={{ dept }}&state={{ pilihan_negeri }}&clinic={{ pilihan_klinik }}&officer={{ pilihan_doktor }}" class="sm-btn">
-                <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 12v3m0 0l3-3m-3 3l-3-3"/></svg>
-                Clinical Excellence
-            </a>
-            <a href="{% url 'operational_module' %}?dept={{ dept }}&state={{ pilihan_negeri }}&clinic={{ pilihan_klinik }}&officer={{ pilihan_doktor }}" class="sm-btn active">
-                <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-                Operational
-            </a>
-            <a href="{% url 'interpersonal_module' %}?dept={{ dept }}&state={{ pilihan_negeri }}&clinic={{ pilihan_klinik }}&officer={{ pilihan_doktor }}" class="sm-btn">
-                <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                Interpersonal Excellence
-            </a>
-        </div>
-
-        <div class="page-header">
-            <h1 style="font-size: 22px; margin-bottom: 0; display: flex; align-items: center; gap: 8px;">
-                <svg style="width: 22px; height: 22px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                Operational Evaluation
-            </h1>
-            <p style="margin-bottom: 5px; color: #a577ff; font-size: 13px; font-weight: 600;">Monitoring system for productivity, clinic flow, and operational efficiency.</p>
-        </div>
-        <hr style="border:0; border-top:1px solid #e7dff2; margin-bottom: 10px;">
-
-        <div class="content-card">
-
-            <div class="filter-wrapper">
-                <form method="GET" style="margin: 0;">
-                    <input type="hidden" name="dept" value="{{ dept }}">
-                    <input type="hidden" name="tab" value="{{ active_tab }}">
-
-                    <div class="filter-row">
-                        <!-- State Context -->
-                        <div class="filter-group">
-                            <label>State:</label>
-                            {% if is_state_locked or is_facility_locked %}
-                                <input type="hidden" name="state" value="{{ pilihan_negeri }}">
-                                <div class="scope-badge">
-                                    <svg style="width:16px; height:16px; color:#6d3ec4; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                    <span>{{ pilihan_negeri }}</span>
-                                </div>
-                            {% else %}
-                                <select name="state" class="filter-select" style="background: white;" onchange="this.form.submit()">
-                                    {% for state in senarai_negeri %}<option value="{{ state }}" {% if state == pilihan_negeri %}selected{% endif %}>{{ state }}</option>{% endfor %}
-                                </select>
-                            {% endif %}
-                        </div>
-
-                        <!-- Facility / Clinic Context -->
-                        <div class="filter-group">
-                            <label>Facility / Clinic:</label>
-                            {% if is_facility_locked %}
-                                <input type="hidden" name="clinic" value="{{ pilihan_klinik }}">
-                                <div class="scope-badge">
-                                    <svg style="width:16px; height:16px; color:#6d3ec4; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4M12 7v4m-2-2h4"/></svg>
-                                    <span>{{ pilihan_klinik }}</span>
-                                </div>
-                            {% else %}
-                                <select name="clinic" class="filter-select" style="background: white;" onchange="this.form.submit()">
-                                    {% for klinik in senarai_klinik %}<option value="{{ klinik }}" {% if klinik == pilihan_klinik %}selected{% endif %}>{{ klinik }}</option>{% endfor %}
-                                </select>
-                            {% endif %}
-                        </div>
-
-                        <!-- Staff Filter (Dropdown Utama) -->
-                        <div class="filter-group">
-                            <label>Select Staff:</label>
-                            <select name="officer" class="filter-select" style="background: white; border-color: #6d3ec4; font-weight: 800;" onchange="this.form.submit()">
-                                {% for doc in senarai_doktor %}<option value="{{ doc }}" {% if doc == pilihan_doktor %}selected{% endif %}>{{ doc }}</option>{% empty %}<option value="Tiada Pegawai" selected>Tiada Pegawai</option>{% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                </form>
+        <div class="content-card" style="border-radius: 16px; padding: 20px 24px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <span style="font-size: 15px; font-weight: 900; color: #150a35;">Operational Workspace</span>
             </div>
 
-            <div style="background-color: #f3edff; padding: 12px 20px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; color: #150a35; border: 1px solid #e7dff2;">
-                Evaluation Session: <b>{{ pilihan_doktor }}</b>
-            </div>
-
-            <div class="tabs-nav">
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri }}&clinic={{ pilihan_klinik }}&officer={{ pilihan_doktor }}&tab=Productivity" class="tab-btn {% if active_tab == 'Productivity' %}active{% endif %}">
-                    <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    Productivity
+            <div class="hod-underline-tabs">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Productivity" class="hod-underline-tab {% if active_tab == 'Productivity' %}active{% endif %}">
+                    <span>Productivity</span>
+                    {% with a=hod_module_alerts.productivity %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri }}&clinic={{ pilihan_klinik }}&officer={{ pilihan_doktor }}&tab=Innovation" class="tab-btn {% if active_tab == 'Innovation' %}active{% endif %}">
-                    <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-                    Innovation
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Innovation" class="hod-underline-tab {% if active_tab == 'Innovation' %}active{% endif %}">
+                    <span>Innovation</span>
+                    {% with a=hod_module_alerts.innovation %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
             </div>
 
@@ -164,22 +80,22 @@
                     </div>
                 </div>
 
-                <div class="grid-2" style="grid-template-columns: 1.5fr 1fr; padding-bottom: 25px; align-items: start;">
-                    <!-- KIRI: CARTA EWMA VELOCITY -->
-                    <div style="background: white; border: 1px solid #e7dff2; border-radius: 14px; padding: 16px;">
-                        <h4 style="color:#150a35; margin: 0 0 10px 0; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; flex-direction: column; gap: 20px; padding-bottom: 25px;">
+                    <!-- ATAS: CARTA EWMA VELOCITY LEBAR PENUH -->
+                    <div style="background: white; border: 1px solid #e7dff2; border-radius: 14px; padding: 18px 20px;">
+                        <h4 style="color:#150a35; margin: 0 0 12px 0; font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
                             <svg style="width: 18px; height: 18px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
                             EWMA Patient Clearance Trajectory (Last 20 Logs)
                         </h4>
                         {{ area_chart_html|safe }}
-                        <div style="background: #faf8ff; border: 1px dashed #d8c7f4; border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: 11.5px; color: #150a35;">
+                        <div style="background: #faf8ff; border: 1px dashed #d8c7f4; border-radius: 10px; padding: 11px 15px; margin-top: 12px; font-size: 12px; color: #150a35;">
                             <b style="color: #6d3ec4;">📌 EWMA Diagnostic Note:</b> {{ prod_metrics.ewma_note }}
                         </div>
                     </div>
 
-                    <!-- KANAN: INTERVENSI & WELLNESS CHECK-IN HOD -->
-                    <div style="background: #faf8ff; border: 1px solid #d8c7f4; border-radius: 14px; padding: 18px;">
-                        <h4 style="color:#150a35; margin: 0 0 6px 0; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                    <!-- BAWAH: INTERVENSI & WELLNESS CHECK-IN HOD -->
+                    <div style="background: #faf8ff; border: 1px solid #d8c7f4; border-radius: 14px; padding: 20px;">
+                        <h4 style="color:#150a35; margin: 0 0 6px 0; font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
                             <svg style="width: 18px; height: 18px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
                             HOD Workload &amp; Wellness Check-In
                         </h4>

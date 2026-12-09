@@ -26,35 +26,47 @@
             <span class="hide-on-collapse">My Performance</span>
         </a>
 
-        <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">ACTIVE WORKSPACE</div>
+        <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">3 CORE PILLARS</div>
         
-        <a href="?section=Clinical" class="nav-btn {% if section == 'Clinical' %}active{% endif %}" title="Clinical Data">
-            <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
+        <a href="?section=Clinical" class="nav-btn {% if section == 'Clinical' %}active{% endif %}" title="Pillar 1: Clinical Excellence">
+            <div style="width: 22px; display: flex; justify-content: center; shrink-0; position: relative;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 12v3m0 0l3-3m-3 3l-3-3"/></svg>
+                {% if pillar_alert_counts.Clinical > 0 %}<span class="staff-nav-dot" aria-hidden="true"></span>{% endif %}
             </div>
-            <span class="hide-on-collapse">Clinical Data</span>
+            <span class="hide-on-collapse staff-nav-label">Clinical Excellence</span>
+            {% if pillar_alert_counts.Clinical > 0 %}<span class="hide-on-collapse staff-nav-alert">{{ pillar_alert_counts.Clinical }}</span>{% endif %}
+        </a>
+        
+        <a href="?section=Operational" class="nav-btn {% if section == 'Operational' %}active{% endif %}" title="Pillar 2: Operational">
+            <div style="width: 22px; display: flex; justify-content: center; shrink-0; position: relative;">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                {% if pillar_alert_counts.Operational > 0 %}<span class="staff-nav-dot" aria-hidden="true"></span>{% endif %}
+            </div>
+            <span class="hide-on-collapse staff-nav-label">Operational</span>
+            {% if pillar_alert_counts.Operational > 0 %}<span class="hide-on-collapse staff-nav-alert">{{ pillar_alert_counts.Operational }}</span>{% endif %}
+        </a>
+        
+        <a href="?section=Interpersonal" class="nav-btn {% if section == 'Interpersonal' %}active{% endif %}" title="Pillar 3: Interpersonal Excellence">
+            <div style="width: 22px; display: flex; justify-content: center; shrink-0; position: relative;">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                {% if pillar_alert_counts.Interpersonal > 0 %}<span class="staff-nav-dot" aria-hidden="true"></span>{% endif %}
+            </div>
+            <span class="hide-on-collapse staff-nav-label">Interpersonal</span>
+            {% if pillar_alert_counts.Interpersonal > 0 %}<span class="hide-on-collapse staff-nav-alert">{{ pillar_alert_counts.Interpersonal }}</span>{% endif %}
         </a>
 
-        <a href="?section=Patients" class="nav-btn {% if section == 'Patients' %}active{% endif %}" title="My Patients (HbA1c Trend)">
-            <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            </div>
-            <span class="hide-on-collapse">My Patients</span>
-        </a>
-        
-        <a href="?section=Operational" class="nav-btn {% if section == 'Operational' %}active{% endif %}" title="Operational">
-            <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-            </div>
-            <span class="hide-on-collapse">Operational</span>
-        </a>
-        
-        <a href="?section=Interpersonal" class="nav-btn {% if section == 'Interpersonal' %}active{% endif %}" title="Interpersonal">
-            <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-            </div>
-            <span class="hide-on-collapse">Interpersonal</span>
-        </a>
+        <style>
+            #mySidebar .staff-nav-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #mySidebar .staff-nav-alert { margin-left: auto; background: #fef3c7; color: #b45309; border: 1px solid #fde68a; border-radius: 20px; padding: 2px 9px; font-size: 11px; font-weight: 900; white-space: nowrap; }
+            #mySidebar .nav-btn.active .staff-nav-alert { background: rgba(255, 255, 255, 0.22); color: #ffffff; border-color: rgba(255, 255, 255, 0.35); }
+            #mySidebar .staff-nav-dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; border: 1.5px solid #ffffff; }
+            #mySidebar.is-expanded .staff-nav-dot { display: none; }
+            .staff-tab-pill { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-left: 6px; line-height: 1.35; display: inline-flex; align-items: center; gap: 4px; }
+            .staff-tab-pill.alert { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+            .staff-tab-pill.warn { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+            .staff-tab-pill.info { background: #f3edff; color: #6d3ec4; border: 1px solid #d8c7f4; }
+            .staff-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+        </style>
 
         <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">ACCOUNT</div>
         

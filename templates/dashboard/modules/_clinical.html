@@ -21,39 +21,53 @@
                 </div>
             </div>
 
-            <div class="tabs-nav">
+            <div class="tabs-nav" style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
                 <div class="tab-btn active" onclick="openTab(event, 'tab-preclerking')">
-                    Clinical Delivery
+                    <span>Clinical Delivery</span>
+                    {% with a=staff_module_alerts.clinical_delivery %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
                 <div class="tab-btn" onclick="openTab(event, 'tab-doc')">
-                    Documentation
+                    <span>Documentation</span>
+                    {% with a=staff_module_alerts.documentation %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
                 <div class="tab-btn" onclick="openTab(event, 'tab-policy')">
-                    Adherence To Policies & Protocols
+                    <span>Adherence To Policies &amp; Protocols</span>
+                    {% with a=staff_module_alerts.policies %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
-                <div class="tab-btn" onclick="openTab(event, 'tab-cpd')">
-                    Knowledge & Competency
+
+                <!-- PEMISAH VISUAL ANTARA KERJA KLINIKAL RUTIN & PORTFOLIO BERKALA -->
+                <span style="width: 1.5px; height: 22px; background: #d8c7f4; margin: 0 6px; display: inline-block;" aria-hidden="true"></span>
+
+                <div class="tab-btn" onclick="openTab(event, 'tab-cpd')" style="display: inline-flex; align-items: center; gap: 7px;">
+                    <span>Knowledge &amp; Competency</span>
+                    <span style="font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 10px; background: #f3edff; color: #6d3ec4; border: 1px solid #d8c7f4; text-transform: uppercase; letter-spacing: 0.3px;">
+                        Periodic
+                    </span>
+                    {% with a=staff_module_alerts.cpd %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
             </div>
 
             <div class="card tab-content active" id="tab-preclerking" style="max-height: 68vh; overflow-y: auto;">
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; border-bottom: 2px solid #e7dff2; padding-bottom: 12px;">
                     <div>
-                        <h3 id="clinDeliveryHeading" style="color:#150a35; margin:0; font-size:16px; font-weight: 800;">New Clinical / Procedural Record</h3>
-                        <p style="margin: 2px 0 0 0; color: #6f628b; font-size: 11.5px; font-weight: 500;">Daftar kes klinikal baharu atau semak sejarah rekod yang telah dihantar.</p>
+                        <h3 id="clinDeliveryHeading" style="color:#150a35; margin:0; font-size:16px; font-weight: 800;">Clinical Delivery &amp; Patient Cohort</h3>
+                        <p style="margin: 2px 0 0 0; color: #6f628b; font-size: 11.5px; font-weight: 500;">Daftar kes baharu, pantau trend HbA1c kohort pesakit, atau semak sejarah rekod.</p>
                     </div>
 
-                    <div style="display: inline-flex; background: #f3edff; padding: 4px; border-radius: 10px; border: 1px solid #d8c7f4; gap: 4px;">
-                        <button type="button" id="btn-clinDelivery-entry" onclick="toggleWorkspaceMode('clinDelivery', 'entry')" style="background: #6d3ec4; color: white; border: none; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
+                    <div style="display: inline-flex; background: #f3edff; padding: 4px; border-radius: 10px; border: 1px solid #d8c7f4; gap: 4px; flex-wrap: wrap;">
+                        <button type="button" id="btn-clinDelivery-entry" onclick="toggleWorkspaceMode('clinDelivery', 'entry')" style="background: {% if clinical_subview == 'patients' %}transparent{% else %}#6d3ec4{% endif %}; color: {% if clinical_subview == 'patients' %}#150a35{% else %}white{% endif %}; border: none; padding: 8px 15px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
                             + New Entry
                         </button>
-                        <button type="button" id="btn-clinDelivery-history" onclick="toggleWorkspaceMode('clinDelivery', 'history')" style="background: transparent; color: #150a35; border: none; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
+                        <button type="button" id="btn-clinDelivery-patients" onclick="toggleWorkspaceMode('clinDelivery', 'patients')" style="background: {% if clinical_subview == 'patients' %}#6d3ec4{% else %}transparent{% endif %}; color: {% if clinical_subview == 'patients' %}white{% else %}#150a35{% endif %}; border: none; padding: 8px 15px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
+                            My Patients ({{ patient_total_count|default:0 }})
+                        </button>
+                        <button type="button" id="btn-clinDelivery-history" onclick="toggleWorkspaceMode('clinDelivery', 'history')" style="background: transparent; color: #150a35; border: none; padding: 8px 15px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
                             View History ({{ procedure_log_count|default:0 }})
                         </button>
                     </div>
                 </div>
 
-                <div id="clinDeliveryEntryPane" style="display: block;">
+                <div id="clinDeliveryEntryPane" style="display: {% if clinical_subview == 'patients' %}none{% else %}block{% endif %};">
 
                 <div style="margin-bottom: 20px;">
                     <label style="margin-top:0; margin-bottom:10px; color:#6d3ec4; font-size:12px; font-weight:700;">Active Evaluation Module:</label>
@@ -187,9 +201,15 @@
                     <form method="POST">{% csrf_token %}<input type="hidden" name="form_type" value="skills_fms">
 
                         <div style="background: #f3edff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #6d3ec4;">
-                            <h4 style="margin: 0 0 12px 0; color: #6d3ec4; font-size: 14px; font-weight: 800;">General Information (FMS)</h4>
+                            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                                <h4 style="margin: 0; color: #6d3ec4; font-size: 14px; font-weight: 800;">General Information (FMS)</h4>
+                                <span id="fmsVisitTypeBadge" style="font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: white; color: #6d3ec4; border: 1px solid #d8c7f4;">
+                                    ● 1st Visit • Baseline Encounter
+                                </span>
+                            </div>
                             <!-- Clinic Location dikekalkan secara tersembunyi (hidden) supaya pemprosesan POST Django tidak ralat -->
                             <input type="hidden" name="facility" value="Klinik Kesihatan Medong">
+                            <input type="hidden" id="fmsIsFollowupInput" name="is_followup_visit" value="0">
                             <div style="max-width: 320px;">
                                 <label style="margin-top:0; color: #150a35; font-weight: 700;">Date Encounter <span style="color:red;">*</span></label>
                                 <input type="date" name="procedure_date" required style="background:white; border-color: #d8c7f4;">
@@ -207,7 +227,7 @@
                         <div class="grid-3" style="margin-bottom: 15px;">
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Clinic Registration No. (MRN) <span style="color:red;">*</span></label>
-                                <input type="text" name="patient_id" placeholder="e.g. RN-202601" required style="background:white; border-color:#d8c7f4; font-weight:700;">
+                                <input type="text" id="fms_mrn_input" name="patient_id" placeholder="e.g. RN-202601" oninput="checkFmsVisitType()" required style="background:white; border-color:#d8c7f4; font-weight:700;">
                             </div>
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Patient Full Name <span style="color:red;">*</span></label>
@@ -348,11 +368,11 @@
                         <div class="grid-3" style="margin-bottom: 15px;">
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Blood Pressure (mmHg) <span style="color:red;">*</span></label>
-                                <input type="text" name="bp" inputmode="numeric" autocomplete="off" placeholder="e.g. 135/85" style="background:white; border-color:#d8c7f4; font-weight:700;" required>
+                                <input type="text" id="fms_bp_input" name="bp" inputmode="numeric" autocomplete="off" placeholder="e.g. 135/85" oninput="autoEvaluateFmsTarget()" style="background:white; border-color:#d8c7f4; font-weight:700;" required>
                             </div>
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">HbA1c (%)</label>
-                                <input type="number" name="hba1c_percent" min="0" step="0.1" placeholder="e.g. 7.2" style="background:white; border-color:#d8c7f4; font-weight:700;">
+                                <input type="number" id="fms_hba1c_input" name="hba1c_percent" min="0" step="0.1" placeholder="e.g. 7.2" oninput="autoEvaluateFmsTarget()" style="background:white; border-color:#d8c7f4; font-weight:700;">
                             </div>
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">LDL Cholesterol (mmol/L)</label>
@@ -514,17 +534,29 @@
                             </div>
                         </div>
 
-                        <div style="margin-top: 20px;">
-                            <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Self-Assessment Score (0-100) <span style="color:red;">*</span></label>
-                            <input type="number" name="score" min="0" max="100" step="1" required style="background:white; font-weight:700;">
+                        <!-- NOTIS LAWATAN PERTAMA (1ST VISIT / BASELINE — TIADA PENALTI CUSUM) -->
+                        <div id="fmsBaselineNoticeBox" style="background: #f3edff; border: 1.5px solid #d8c7f4; border-left: 5px solid #6d3ec4; padding: 14px 18px; border-radius: 10px; margin-top: 22px; font-size: 12.5px; color: #150a35; line-height: 1.5;">
+                            <div style="font-weight: 900; color: #6d3ec4; margin-bottom: 3px;">
+                                📌 Lawatan Pertama (1st Visit — Baseline Penanda Aras Awal)
+                            </div>
+                            Rekod ini didaftarkan sebagai profil asas pesakit baharu. Penilaian sasaran <b>CUSUM</b> serta pengiraan markah objektif hanya akan diaktifkan pada <b>lawatan susulan (2nd Visit onwards)</b> di bawah jagaan anda.
                         </div>
 
-                        <h4 style="background: #e7dff2; color: #150a35; padding: 10px 15px; border-radius: 6px; margin-top:20px; font-size: 13px;">Outcome (CUSUM Evaluation)</h4>
-                        <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 8px;">
-                            <label style="margin-top:0;">Did the patient achieve the clinical target? (e.g., HbA1c < 7.0%, BP < 140/90) <span style="color:red;">*</span></label>
-                            <div class="radio-group" style="margin-top: 10px;">
-                                <label style="margin:0; font-weight:normal; color:#16A34A;"><b><input type="radio" name="target" value="Yes" required> Yes, Target Achieved</b></label>
-                                <label style="margin:0; font-weight:normal; color:#6d3ec4;"><b><input type="radio" name="target" value="No"> No, Target Not Achieved</b></label>
+                        <!-- OUTCOME (CUSUM EVALUATION — AKTIF PADA 2ND+ VISIT / FOLLOW-UP SAHAJA) -->
+                        <div id="fmsCusumOutcomeSection" style="display: none; margin-top: 22px;">
+                            <div style="background: #e7dff2; color: #150a35; padding: 10px 15px; border-radius: 8px; font-size: 13px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                <span>Outcome (CUSUM Evaluation — Follow-Up Visit)</span>
+                                <span id="fmsPreviousVisitHint" style="font-size: 11px; color: #6d3ec4; font-weight: 800;"></span>
+                            </div>
+                            <div style="background: white; border: 1.5px solid #d8c7f4; padding: 15px; border-radius: 0 0 10px 10px; margin-top: -2px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                    <label style="margin-top:0; font-weight: 700; color: #150a35;">Did the patient achieve the clinical target? (e.g., HbA1c &lt; 7.0%, BP &lt; 140/90) <span style="color:red;">*</span></label>
+                                    <span id="fmsAutoTargetBadge" style="font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 12px; display: none;"></span>
+                                </div>
+                                <div class="radio-group" style="margin-top: 10px;">
+                                    <label style="margin:0; font-weight:normal; color:#16A34A; cursor: pointer;"><b><input type="radio" id="fms_target_yes" name="target" value="Yes"> Yes, Target Achieved</b></label>
+                                    <label style="margin:0; font-weight:normal; color:#6d3ec4; cursor: pointer;"><b><input type="radio" id="fms_target_no" name="target" value="No"> No, Target Not Achieved</b></label>
+                                </div>
                             </div>
                         </div>
 
@@ -542,9 +574,9 @@
                         <div style="font-size: 13px; font-weight: 800; color: #150a35;">
                             Submitted Clinical &amp; Procedural Records ({{ procedure_log_count|default:0 }} Total)
                         </div>
-                        <a href="?section=Patients" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; text-decoration: none; background: #f3edff; border: 1px solid #d8c7f4; padding: 5px 12px; border-radius: 8px;">
-                            👥 Buka My Patients (Trend HbA1c) ➔
-                        </a>
+                        <button type="button" onclick="toggleWorkspaceMode('clinDelivery', 'patients')" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; background: #f3edff; border: 1px solid #d8c7f4; padding: 6px 12px; border-radius: 8px; cursor: pointer;">
+                            👥 Lihat Kohort My Patients (Trend HbA1c) ➔
+                        </button>
                     </div>
 
                     <div style="overflow-x: auto; border: 1px solid #e7dff2; border-radius: 12px; background: white;">
@@ -601,6 +633,11 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <!-- PAPARAN KOHORT PESAKIT (MY PATIENTS) DALAM CLINICAL DELIVERY -->
+                <div id="clinDeliveryPatientsPane" style="display: {% if clinical_subview == 'patients' %}block{% else %}none{% endif %};">
+                    {% include 'dashboard/modules/_patients.html' %}
                 </div>
 
             </div> <div class="card tab-content" id="tab-cpd">
@@ -696,7 +733,7 @@
                                 <select id="cpd_domain" name="kkm_domain" onchange="calculateMyCPD()" required style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
                                     <option value="" disabled selected>Select Domain...</option>
                                     {% for code, label in kkm_domain_choices %}
-                                    <option value="{{ code }}">{{ label }}{% if code == 'GERIATRIC' or code == 'MENTAL_HEALTH' or code == 'MATERNAL_CHILD_HEALTH' %} — Rare (1.5x){% endif %}</option>
+                                    <option value="{{ code }}">{{ label }}{% if code == 'CHILD_ADOLESCENT' or code == 'GERIATRIC_PALLIATIVE' or code == 'MENTAL_HEALTH' or code == 'WOMENS_HEALTH' %} — Rare (1.5x){% endif %}</option>
                                     {% endfor %}
                                 </select>
                                 <div style="font-size:10.5px; color:#6f628b; margin-top:4px;">Rare domains diberi pemberat 1.5x pada liputan, bukan pada mata.</div>
@@ -1475,26 +1512,175 @@
     }
     document.addEventListener('DOMContentLoaded', calculateMyCPD);
 
-    // 7. Toggle Mod '+ New Entry' vs 'View History'
+    // 7. Toggle Mod '+ New Entry' vs 'My Patients' vs 'View History'
     function toggleWorkspaceMode(prefix, mode) {
         var entryPane = document.getElementById(prefix + 'EntryPane');
+        var patientsPane = document.getElementById(prefix + 'PatientsPane');
         var historyPane = document.getElementById(prefix + 'HistoryPane');
         var btnEntry = document.getElementById('btn-' + prefix + '-entry');
+        var btnPatients = document.getElementById('btn-' + prefix + '-patients');
         var btnHistory = document.getElementById('btn-' + prefix + '-history');
 
         if (!entryPane || !historyPane) return;
 
         var isEntry = (mode === 'entry');
-        entryPane.style.display = isEntry ? 'block' : 'none';
-        historyPane.style.display = isEntry ? 'none' : 'block';
+        var isPatients = (mode === 'patients');
+        var isHistory = (mode === 'history');
 
-        if (btnEntry && btnHistory) {
+        entryPane.style.display = isEntry ? 'block' : 'none';
+        if (patientsPane) patientsPane.style.display = isPatients ? 'block' : 'none';
+        historyPane.style.display = isHistory ? 'block' : 'none';
+
+        if (btnEntry) {
             btnEntry.style.background = isEntry ? '#6d3ec4' : 'transparent';
             btnEntry.style.color = isEntry ? 'white' : '#150a35';
-            btnHistory.style.background = isEntry ? 'transparent' : '#6d3ec4';
-            btnHistory.style.color = isEntry ? '#150a35' : 'white';
+        }
+        if (btnPatients) {
+            btnPatients.style.background = isPatients ? '#6d3ec4' : 'transparent';
+            btnPatients.style.color = isPatients ? 'white' : '#150a35';
+        }
+        if (btnHistory) {
+            btnHistory.style.background = isHistory ? '#6d3ec4' : 'transparent';
+            btnHistory.style.color = isHistory ? '#150a35' : 'white';
+        }
+
+        if (isPatients && typeof Plotly !== 'undefined') {
+            setTimeout(function() {
+                document.querySelectorAll('#clinDeliveryPatientsPane .js-plotly-plot').forEach(function(el) {
+                    Plotly.Plots.resize(el);
+                });
+            }, 80);
         }
     }
+
+    function startFollowUpForPatient(patientLabel) {
+        var mrnToken = (patientLabel || '').split(' (')[0].trim();
+        var mrnInput = document.querySelector('#clinDeliveryEntryPane input[name="patient_id"]');
+        if (mrnInput && mrnToken) {
+            mrnInput.value = mrnToken;
+        }
+        toggleWorkspaceMode('clinDelivery', 'entry');
+        checkFmsVisitType();
+        if (mrnInput) {
+            mrnInput.focus();
+        }
+    }
+
+    // 8. Direktori Pesakit Sedia Ada untuk Pengesanan 1st Visit (Baseline) vs 2nd+ Visit (Follow-Up)
+    var fmsKnownPatients = {
+        {% for pt in patient_directory %}
+            "{{ pt.search_token|lower|escapejs }}": {
+                "label": "{{ pt.display_label|escapejs }}",
+                "visits": {{ pt.visit_count|default:1 }}
+            }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    function checkFmsVisitType() {
+        var mrnInput = document.getElementById('fms_mrn_input');
+        var badge = document.getElementById('fmsVisitTypeBadge');
+        var followupInput = document.getElementById('fmsIsFollowupInput');
+        var baselineBox = document.getElementById('fmsBaselineNoticeBox');
+        var cusumSection = document.getElementById('fmsCusumOutcomeSection');
+        var prevHint = document.getElementById('fmsPreviousVisitHint');
+        var targetYes = document.getElementById('fms_target_yes');
+        var targetNo = document.getElementById('fms_target_no');
+
+        if (!mrnInput || !cusumSection) return;
+
+        var token = (mrnInput.value || '').trim().toLowerCase();
+        var existing = fmsKnownPatients[token];
+
+        if (existing) {
+            // 2nd+ Visit (Follow-Up) -> Aktifkan CUSUM Evaluation
+            if (followupInput) followupInput.value = '1';
+            if (badge) {
+                badge.textContent = '● Follow-Up Visit #' + (existing.visits + 1) + ' • CUSUM Active';
+                badge.style.background = '#dcfce7';
+                badge.style.color = '#15803d';
+                badge.style.borderColor = '#bbf7d0';
+            }
+            if (prevHint) {
+                prevHint.textContent = 'Rekod sedia ada: ' + existing.label + ' (' + existing.visits + ' lawatan lalu)';
+            }
+            if (baselineBox) baselineBox.style.display = 'none';
+            cusumSection.style.display = 'block';
+            if (targetYes) targetYes.required = true;
+            autoEvaluateFmsTarget();
+        } else {
+            // 1st Visit (Baseline) -> Sembunyikan CUSUM Evaluation
+            if (followupInput) followupInput.value = '0';
+            if (badge) {
+                badge.textContent = '● 1st Visit • Baseline Encounter';
+                badge.style.background = 'white';
+                badge.style.color = '#6d3ec4';
+                badge.style.borderColor = '#d8c7f4';
+            }
+            if (baselineBox) baselineBox.style.display = 'block';
+            cusumSection.style.display = 'none';
+            if (targetYes) {
+                targetYes.required = false;
+                targetYes.checked = false;
+            }
+            if (targetNo) targetNo.checked = false;
+        }
+    }
+
+    function autoEvaluateFmsTarget() {
+        var followupInput = document.getElementById('fmsIsFollowupInput');
+        if (!followupInput || followupInput.value !== '1') return;
+
+        var hba1cEl = document.getElementById('fms_hba1c_input');
+        var bpEl = document.getElementById('fms_bp_input');
+        var targetYes = document.getElementById('fms_target_yes');
+        var targetNo = document.getElementById('fms_target_no');
+        var autoBadge = document.getElementById('fmsAutoTargetBadge');
+
+        var hba1cVal = hba1cEl && hba1cEl.value !== '' ? parseFloat(hba1cEl.value) : null;
+        var bpText = bpEl ? (bpEl.value || '').trim() : '';
+        var bpAchieved = null;
+
+        if (bpText.indexOf('/') > -1) {
+            var parts = bpText.split('/');
+            var sys = parseInt(parts[0], 10);
+            var dia = parseInt(parts[1], 10);
+            if (!isNaN(sys) && !isNaN(dia)) {
+                bpAchieved = (sys < 140 && dia < 90);
+            }
+        }
+
+        var achieved = null;
+        if (hba1cVal !== null && !isNaN(hba1cVal)) {
+            achieved = (hba1cVal < 7.0) && (bpAchieved === null || bpAchieved);
+        } else if (bpAchieved !== null) {
+            achieved = bpAchieved;
+        }
+
+        if (achieved === null) {
+            if (autoBadge) autoBadge.style.display = 'none';
+            return;
+        }
+
+        if (achieved) {
+            if (targetYes) targetYes.checked = true;
+            if (autoBadge) {
+                autoBadge.style.display = 'inline-block';
+                autoBadge.textContent = '✓ Auto-Evaluated: Target Achieved';
+                autoBadge.style.background = '#dcfce7';
+                autoBadge.style.color = '#15803d';
+            }
+        } else {
+            if (targetNo) targetNo.checked = true;
+            if (autoBadge) {
+                autoBadge.style.display = 'inline-block';
+                autoBadge.textContent = '⚠️ Auto-Evaluated: Target Not Achieved';
+                autoBadge.style.background = '#fef3c7';
+                autoBadge.style.color = '#b45309';
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', checkFmsVisitType);
 </script>
 
 {% if policy_audit_active %}

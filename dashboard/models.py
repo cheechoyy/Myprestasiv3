@@ -146,7 +146,10 @@ class DocumentationLog(models.Model):
     is_completed = models.BooleanField(default=False) # True = Selesai Ditandatangani, False = Dalam Giliran (Pending)
 
     def __str__(self):
-        return f"Doc Log - {self.officer.username} - Patient {self.patient_id}"
+        token = (self.patient_id or '').strip()
+        if not token.startswith(('REF2-', 'REF-', 'CASE-')):
+            token = '[REDACTED]'
+        return f"Doc Log - {self.officer.username} - Patient {token}"
 
 
 # ==========================================
@@ -249,7 +252,7 @@ class CPDClaim(models.Model):
 
     @property
     def is_legacy(self):
-        return not bool(self.kkm_domain)
+        return self.kkm_domain not in KKM_CORE_DOMAINS
 
     @property
     def is_rare_domain(self):

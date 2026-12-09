@@ -23,10 +23,12 @@
 
             <div class="tabs-nav">
                 <div class="tab-btn active" onclick="openTab(event, 'tab-prod')">
-                    Productivity
+                    <span>Productivity</span>
+                    {% with a=staff_module_alerts.productivity %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
                 <div class="tab-btn" onclick="openTab(event, 'tab-innov')">
-                    Innovation
+                    <span>Innovation</span>
+                    {% with a=staff_module_alerts.innovation %}{% if a.has_alert %}<span class="staff-tab-pill {{ a.tier|lower }}"><span class="staff-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </div>
             </div>
 

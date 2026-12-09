@@ -340,7 +340,12 @@ def eligible_cpd_claims(user, as_of=None):
 
 
 def _cpd_legacy_filter():
-    return Q(kkm_domain__isnull=True) | Q(kkm_domain='')
+    """Termasuk NULL, kosong, dan kod domain di luar taksonomi semasa."""
+    return (
+        Q(kkm_domain__isnull=True)
+        | Q(kkm_domain='')
+        | ~Q(kkm_domain__in=KKM_CORE_DOMAINS)
+    )
 
 
 def build_cpd_trajectory(user, as_of=None):
@@ -453,7 +458,7 @@ def build_cpd_trajectory(user, as_of=None):
             status = 'NO_DATA'
             reason = (
                 f'{legacy_ignored_count} rekod legacy tanpa domain KKM '
-                'tidak dikira.'
+                'sah tidak dikira.'
             )
         else:
             status = 'NO_DATA'

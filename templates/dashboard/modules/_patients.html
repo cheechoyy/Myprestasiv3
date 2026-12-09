@@ -19,16 +19,14 @@
             <span style="font-size: 11px; font-weight: 800; color: #6d3ec4; background: #f3edff; border: 1px solid #d8c7f4; padding: 6px 12px; border-radius: 20px;">
                 🔒 PDPA SHA-256 Lookup Active
             </span>
-            <a href="?section=Clinical&tab=delivery" style="background: #6d3ec4; color: white; padding: 8px 16px; border-radius: 10px; font-size: 12px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(109, 62, 196, 0.22);">
-                + New Clinical Encounter
-            </a>
         </div>
     </div>
 
     <!-- BAR PENCARIAN PESAKIT (MRN / NAMA / HASH NRIC) -->
     <div class="card" style="padding: 20px 24px; margin-bottom: 20px; border: 1.5px solid #d8c7f4;">
         <form method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0;">
-            <input type="hidden" name="section" value="Patients">
+            <input type="hidden" name="section" value="Clinical">
+            <input type="hidden" name="subview" value="patients">
             <div style="flex: 1; min-width: 260px; position: relative;">
                 <input type="text" name="patient_q" value="{{ patient_search_query }}" placeholder="Cari No. MRN (cth: RN-202601), Nama Pesakit, atau No. NRIC (cth: 680718-01-2337)..." style="width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 10px; border: 1.5px solid #d8c7f4; background: #faf8ff; font-size: 13px; font-weight: 600; color: #150a35; outline: none;">
             </div>
@@ -37,7 +35,7 @@
                 Cari Profil Pesakit
             </button>
             {% if patient_search_query %}
-                <a href="?section=Patients" style="background: white; color: #6f628b; border: 1px solid #e7dff2; padding: 11px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
+                <a href="?section=Clinical&subview=patients" style="background: white; color: #6f628b; border: 1px solid #e7dff2; padding: 11px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
                     Reset
                 </a>
             {% endif %}
@@ -47,7 +45,7 @@
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e7dff2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span style="font-size: 11px; font-weight: 800; color: #6f628b; text-transform: uppercase;">Pesakit Dipantau ({{ patient_total_count }}):</span>
             {% for pt in patient_directory %}
-                <a href="?section=Patients&patient_q={{ pt.search_token|urlencode }}" style="text-decoration: none; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 20px; transition: all 0.15s;
+                <a href="?section=Clinical&subview=patients&patient_q={{ pt.search_token|urlencode }}" style="text-decoration: none; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 20px; transition: all 0.15s;
                     {% if selected_patient and selected_patient.key == pt.key %}
                         background: #6d3ec4; color: white; border: 1px solid #6d3ec4;
                     {% else %}
@@ -76,9 +74,9 @@
                     </p>
                 </div>
 
-                <a href="?section=Clinical&tab=delivery" style="background: #f3edff; color: #6d3ec4; border: 1.5px solid #6d3ec4; padding: 9px 16px; border-radius: 10px; font-size: 12px; font-weight: 800; text-decoration: none;">
+                <button type="button" onclick="startFollowUpForPatient('{{ selected_patient.display_label|escapejs }}')" style="background: #f3edff; color: #6d3ec4; border: 1.5px solid #6d3ec4; padding: 9px 16px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;">
                     + Log Lawatan Susulan
-                </a>
+                </button>
             </div>
 
             <!-- 4 KAD METRIK TERKINI -->
@@ -199,9 +197,9 @@
                     Setiap kes yang didaftarkan di <b>Clinical Data</b> berserta MRN / NRIC akan dikumpulkan secara automatik di sini untuk pemantauan graf trend HbA1c.
                 </p>
             {% endif %}
-            <a href="?section=Clinical&tab=delivery" style="background: #6d3ec4; color: white; padding: 10px 20px; border-radius: 10px; font-size: 12.5px; font-weight: 800; text-decoration: none; display: inline-block;">
+            <button type="button" onclick="toggleWorkspaceMode('clinDelivery', 'entry')" style="background: #6d3ec4; color: white; border: none; padding: 10px 20px; border-radius: 10px; font-size: 12.5px; font-weight: 800; cursor: pointer; display: inline-block;">
                 + Daftar Rekod Klinikal Pertama ➔
-            </a>
+            </button>
         </div>
     {% endif %}
 </div>

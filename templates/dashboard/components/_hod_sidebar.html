@@ -17,21 +17,26 @@
         <span class="hide-on-collapse">Dashboard</span>
     </a>
 
-    <div class="sidebar-section-title hide-on-collapse">OVERALL STATISTICS</div>
+    <div class="sidebar-section-title hide-on-collapse">MONITORED DEPARTMENT</div>
 
-    <!-- KPI 1: Active Facilities -->
-    <a href="{% url 'overall_analytics' %}?type=facilities&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'facilities' %}active{% endif %}" title="Active Facilities">
+    <!-- MONITORED DEPARTMENT EVALUATION MODULE (FMS / CTS) -->
+    <a href="{% url 'cts_module' %}?dept={{ user.profile.department|default:'FMS' }}&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if sub_module == 'Clinical' or sub_module == 'Operational' or sub_module == 'Interpersonal' %}active{% endif %}" title="Enter Evaluation Module: {% if user.profile.department == 'CTS' %}Cardiothoracic Surgery (CTS){% else %}Family Medicine Specialist (FMS){% endif %}">
         <div style="width: 22px; display: flex; justify-content: center;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4M12 7v4m-2-2h4"/></svg>
         </div>
-        <span class="hide-on-collapse hod-nav-label">Active Facilities</span>
-        {% if active_facilities is not None %}<span class="hide-on-collapse hod-nav-value">{{ active_facilities }}</span>{% endif %}
+        <span class="hide-on-collapse hod-nav-label">
+            {% if user.profile.department == 'CTS' %}Cardiothoracic (CTS){% else %}Family Medicine (FMS){% endif %}
+        </span>
+        <span class="hide-on-collapse hod-nav-value">{{ user.profile.department|default:'FMS' }}</span>
     </a>
+
+    <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">OVERALL STATISTICS</div>
 
     <!-- KPI 2: Total Staff -->
     <a href="{% url 'overall_analytics' %}?type=staff&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'staff' %}active{% endif %}" title="Total Staff">
-        <div style="width: 22px; display: flex; justify-content: center;">
+        <div style="width: 22px; display: flex; justify-content: center; position: relative;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            {% if hod_pillar_alerts.Clinical > 0 or hod_pillar_alerts.Operational > 0 or hod_pillar_alerts.Interpersonal > 0 or pending_validation_count > 0 %}<span class="hod-nav-dot" aria-hidden="true"></span>{% endif %}
         </div>
         <span class="hide-on-collapse hod-nav-label">Total Staff</span>
         {% if total_staff is not None %}<span class="hide-on-collapse hod-nav-value">{{ total_staff }}</span>{% endif %}
@@ -96,6 +101,9 @@
     #mySidebar .hod-nav-value { margin-left: auto; background: #f3edff; color: #6d3ec4; border-radius: 20px; padding: 2px 9px; font-size: 12px; font-weight: 900; white-space: nowrap; }
     #mySidebar .nav-btn.active .hod-nav-value { background: rgba(255, 255, 255, 0.2); color: #fff; }
     html.dark #mySidebar .hod-nav-value { background: rgba(165, 119, 255, 0.15); }
+    #mySidebar .hod-nav-dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; border: 1.5px solid #ffffff; }
+    #mySidebar.is-expanded .hod-nav-dot { display: none; }
+    html.dark #mySidebar .hod-nav-dot { border-color: var(--dk-surface); }
 </style>
 
 <!-- SKRIP BUTANG MENU SIDEBAR (SAMA DENGAN STAFF) -->

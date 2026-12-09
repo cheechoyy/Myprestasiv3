@@ -19,7 +19,7 @@
                 <div class="header-tool" onclick="openScheduleModal()" style="cursor: pointer; transition: all 0.2s ease;" onmouseover="this.style.borderColor='#6d3ec4'; this.style.background='#f3edff';" onmouseout="this.style.borderColor='#e7dff2'; this.style.background='white';" title="Klik untuk buka Work Schedule & MyPrestasi Due Tracker">
                     <svg style="width: 16px; height: 16px; margin-right: 6px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                     {{ today_date }}
-                    <span style="background: #6d3ec4; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; margin-left: 6px;">1</span>
+                    <span style="background: {% if calendar_events_count > 0 %}#6d3ec4{% else %}#94a3b8{% endif %}; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; margin-left: 6px;">{{ calendar_events_count|default:0 }}</span>
                 </div>
                 <!-- GOOGLE-STYLE INLINE SEARCH BAR (TANPA POPUP MODAL) -->
                 <div class="inline-search-container" style="position: relative; width: 260px;">
@@ -35,37 +35,89 @@
                     </div>
                 </div>
 
+                <!-- INBOX: INTERAKSI DUA HALA (HOD <-> STAFF & PEER KUDOS) -->
                 <div class="dropdown-wrapper">
-                    <div class="icon-btn" onclick="toggleDropdown('inboxDropdown')">
+                    <div class="icon-btn" onclick="toggleDropdown('inboxDropdown')" style="position:relative;" title="Inbox: Mesej HOD & Penghargaan Peer Kudos">
                         <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        {% if inbox_unread_count > 0 %}
+                            <span style="position:absolute; top:5px; right:7px; width:8px; height:8px; background:#6d3ec4; border-radius:50%; border: 2px solid white;"></span>
+                        {% endif %}
                     </div>
-                    <div class="dropdown-menu" id="inboxDropdown">
-                        <div class="dropdown-header">Inbox (2 New)</div>
-                        <div class="dropdown-item">
-                            <span class="time">13:27</span>
-                            <strong>Dr. Siti Nurhaliza</strong>
-                            Patient X referral attached. Can we discuss?
+                    <div class="dropdown-menu" id="inboxDropdown" style="width: 330px; max-height: 380px; overflow-y: auto;">
+                        <div class="dropdown-header" style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>Module Inbox (HOD &amp; Peers)</span>
+                            <span style="font-size: 10px; background: #f3edff; color: #6d3ec4; padding: 2px 8px; border-radius: 10px;">
+                                {% if inbox_unread_count > 0 %}{{ inbox_unread_count }} New{% else %}Up to date{% endif %}
+                            </span>
                         </div>
-                        <div class="dropdown-item">
-                            <span class="time">08:12</span>
-                            <strong>Dr. Ahmad Kamil</strong>
-                            RE: Shift swap this weekend. I agree.
-                        </div>
+
+                        {% if inbox_items %}
+                            {% for item in inbox_items %}
+                            <div class="dropdown-item" style="border-left: 3px solid {% if item.kind == 'HOD' %}#e11d48{% else %}#6d3ec4{% endif %}; padding-left: 10px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                    <strong style="color: #150a35; font-size: 12px;">{{ item.sender }}</strong>
+                                    <span class="time" style="position: static; font-size: 10px;">{{ item.time_display }}</span>
+                                </div>
+                                <div style="font-size: 10px; font-weight: 800; color: {% if item.kind == 'HOD' %}#e11d48{% else %}#6d3ec4{% endif %}; margin: 2px 0;">
+                                    {{ item.badge }}
+                                </div>
+                                <div style="font-size: 11.5px; color: #475569; line-height: 1.4;">{{ item.message|truncatechars:95 }}</div>
+
+                                {% if item.kind == 'HOD' and item.feedback_id %}
+                                    <form method="POST" style="margin-top: 6px;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="form_type" value="acknowledge_feedback">
+                                        <input type="hidden" name="feedback_id" value="{{ item.feedback_id }}">
+                                        <button type="submit" style="background: #6d3ec4; color: white; border: none; padding: 4px 10px; border-radius: 6px; font-size: 10.5px; font-weight: 800; cursor: pointer;">
+                                            ✓ Acknowledge HOD Note
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <a href="{{ item.url }}" style="display: inline-block; margin-top: 5px; font-size: 10.5px; font-weight: 800; color: #6d3ec4; text-decoration: none;">
+                                        Balas Kudos / QR ➔
+                                    </a>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="dropdown-item" style="text-align: center; color: #6f628b; padding: 18px 12px; font-size: 12px;">
+                                Tiada mesej rasmi HOD atau penghargaan Peer Kudos baharu setakat ini.
+                            </div>
+                        {% endif %}
                     </div>
                 </div>
 
+                <!-- NOTIFICATION BELL: STATUS PENGESAHAN MODUL & AMARAN SLA -->
                 <div class="dropdown-wrapper">
-                    <div class="icon-btn" onclick="toggleDropdown('notifDropdown')" style="position:relative;">
+                    <div class="icon-btn" onclick="toggleDropdown('notifDropdown')" style="position:relative;" title="Notifications: Status Pengesahan HOD & Amaran SLA">
                         <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                        <span style="position:absolute; top:6px; right:8px; width:8px; height:8px; background:#ff4b4b; border-radius:50%; border: 2px solid white;"></span>
+                        {% if notification_alert_count > 0 %}
+                            <span style="position:absolute; top:5px; right:7px; width:8px; height:8px; background:#dc2626; border-radius:50%; border: 2px solid white;"></span>
+                        {% endif %}
                     </div>
-                    <div class="dropdown-menu" id="notifDropdown">
-                        <div class="dropdown-header">Notifications (1 Alert)</div>
-                        <div class="dropdown-item">
-                            <span class="time">14:03</span>
-                            <strong>Main Hospital Lab</strong>
-                            Lab results for Patient A are ready for review.
+                    <div class="dropdown-menu" id="notifDropdown" style="width: 330px; max-height: 380px; overflow-y: auto;">
+                        <div class="dropdown-header" style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>Module Alerts &amp; Approvals</span>
+                            <span style="font-size: 10px; background: {% if notification_alert_count > 0 %}#fee2e2; color: #dc2626{% else %}#dcfce7; color: #15803d{% endif %}; padding: 2px 8px; border-radius: 10px;">
+                                {% if notification_alert_count > 0 %}{{ notification_alert_count }} Action{% else %}All Clear{% endif %}
+                            </span>
                         </div>
+
+                        {% if notification_items %}
+                            {% for notif in notification_items %}
+                            <a href="{{ notif.url }}" class="dropdown-item" style="display: block; text-decoration: none; border-left: 3px solid {% if notif.level == 'ALERT' %}#dc2626{% elif notif.level == 'VERIFIED' %}#16a34a{% else %}#6d3ec4{% endif %}; padding-left: 10px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                    <strong style="color: {% if notif.level == 'ALERT' %}#dc2626{% elif notif.level == 'VERIFIED' %}#15803d{% else %}#150a35{% endif %}; font-size: 12px;">{{ notif.title }}</strong>
+                                    <span class="time" style="position: static; font-size: 10px;">{{ notif.time_display }}</span>
+                                </div>
+                                <div style="font-size: 11.5px; color: #475569; margin-top: 2px; line-height: 1.4;">{{ notif.detail|truncatechars:90 }}</div>
+                            </a>
+                            {% endfor %}
+                        {% else %}
+                            <div class="dropdown-item" style="text-align: center; color: #6f628b; padding: 18px 12px; font-size: 12px;">
+                                Tiada amaran SLA atau kemas kini pengesahan baharu.
+                            </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -84,11 +136,8 @@
                 {% elif section == 'Performance' %}
                     <h1 style="color: #150a35; font-weight: 900; margin: 0 0 4px 0;">My Performance &amp; <strong>Analytics</strong></h1>
                     <p style="color: #64748b; margin: 0; font-size: 14px; font-weight: 500;">10-Module Holistic Radar &amp; CUSUM Surveillance.</p>
-                {% elif section == 'Patients' %}
-                    <h1 style="color: #150a35; font-weight: 900; margin: 0 0 4px 0;">My <strong>Patients</strong></h1>
-                    <p style="color: #64748b; margin: 0; font-size: 14px; font-weight: 500;">Chronic disease longitudinal tracker &amp; HbA1c trends.</p>
                 {% elif section == 'Clinical' %}
-                    <h1 style="color: #150a35; font-weight: 900; font-size: 26px; margin: 0; letter-spacing: -0.5px;">Clinical Data Workspace</h1>
+                    <h1 style="color: #150a35; font-weight: 900; font-size: 26px; margin: 0; letter-spacing: -0.5px;">Clinical Excellence Workspace</h1>
                 {% elif section == 'Profile' or section == 'Settings' %}
                     <h1 style="color: #150a35; font-weight: 900; margin: 0 0 4px 0;">Update <strong>{{ section }}</strong></h1>
                     <p style="color: #64748b; margin: 0; font-size: 14px; font-weight: 500;">Manage your personal data and system preferences.</p>

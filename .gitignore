@@ -32,6 +32,9 @@ db.sqlite3
 /staticfiles
 .env
 
+# Local database backups (never commit presentation data)
+backups/
+
 # IDE
 .vscode/
 .idea/

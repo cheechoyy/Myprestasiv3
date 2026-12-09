@@ -11,7 +11,6 @@ import plotly.graph_objects as go
 import folium
 import random
 import math
-import hashlib
 import re
 import urllib.parse
 import json
@@ -41,6 +40,10 @@ from .services import (
     get_productivity_ewma_profile,
     get_teamwork_recognition_profile,
 )
+from .privacy import hash_patient_ref, patient_lookup_tokens
+
+# Alias kekal untuk import sedia ada dan ujian legacy.
+_hash_patient_ref = hash_patient_ref
 from .models import (
     UserProfile, MyPSQFeedback, ProcedureLog, PolicyDeclaration,
     PolicyItemResponse, DocumentationLog, CPDClaim, ProductivityLog,
@@ -260,6 +263,218 @@ def _hod_tier_label(score):
     return 'Tier 3'
 
 
+def _build_hod_10_module_alerts(target_user):
+    """Status pengesahan HOD & isyarat intervensi merangkumi semua 10 modul bagi pegawai dipilih."""
+    alerts = {}
+    if not target_user:
+        return alerts, {'Clinical': 0, 'Operational': 0, 'Interpersonal': 0}
+
+    scores_payload = get_module_scores(target_user)
+    mod_map = {m['key']: m for m in scores_payload.get('modules', [])}
+
+    # 1. Clinical Delivery (Pending ProcedureLog + CUSUM Drift / <70%)
+    pending_proc_cnt = ProcedureLog.objects.filter(
+        officer=target_user, is_verified=False
+    ).count()
+    clin_mod = mod_map.get('clinical_delivery', {})
+    clin_score = clin_mod.get('score')
+    if pending_proc_cnt > 0:
+        alerts['clinical_delivery'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': f"{pending_proc_cnt} Pending",
+        }
+    elif clin_score is not None and clin_score < 70.0:
+        alerts['clinical_delivery'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{clin_score:.0f}% • <70%",
+        }
+
+    # 2. Documentation (Pending Sign-Off + CUSUM Shadow Watch/Alert + <70%)
+    pending_doc_cnt = DocumentationLog.objects.filter(
+        officer=target_user, is_completed=False
+    ).count()
+    doc_snap = CusumSnapshot.objects.filter(
+        officer=target_user, module='documentation'
+    ).first()
+    doc_mod = mod_map.get('documentation', {})
+    doc_score = doc_mod.get('score')
+    if pending_doc_cnt > 0:
+        alerts['documentation'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': f"{pending_doc_cnt} Pending",
+        }
+    elif doc_snap and doc_snap.state in ('WATCH', 'ALERT'):
+        alerts['documentation'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT' if doc_snap.state == 'ALERT' else 'WARN',
+            'pill_text': f"CUSUM {doc_snap.get_state_display()}",
+        }
+    elif doc_score is not None and doc_score < 70.0:
+        alerts['documentation'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{doc_score:.0f}% • <70%",
+        }
+
+    # 3. Adherence to Policies (Unverified Declaration + <70%)
+    latest_decl = PolicyDeclaration.objects.filter(
+        officer=target_user
+    ).order_by('-submitted_at').first()
+    pol_mod = mod_map.get('policies', {})
+    pol_score = pol_mod.get('score')
+    if latest_decl and not latest_decl.is_verified:
+        alerts['policies'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': '1 Pending',
+        }
+    elif pol_score is not None and pol_score < 70.0:
+        alerts['policies'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{pol_score:.0f}% • <70%",
+        }
+
+    # 4. Knowledge & Competency / CPD (Pending Claims + <70%)
+    pending_cpd_cnt = CPDClaim.objects.filter(
+        officer=target_user, status='PENDING'
+    ).count()
+    cpd_mod = mod_map.get('cpd', {})
+    cpd_score = cpd_mod.get('score')
+    if pending_cpd_cnt > 0:
+        alerts['cpd'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': f"{pending_cpd_cnt} Pending",
+        }
+    elif cpd_score is not None and cpd_score < 70.0:
+        alerts['cpd'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{cpd_score:.0f}% • <70%",
+        }
+
+    # 5. Productivity (EWMA Watch/Alert + <70%)
+    ewma_prof = get_productivity_ewma_profile(target_user, window_days=30)
+    prod_mod = mod_map.get('productivity', {})
+    prod_score = prod_mod.get('score')
+    if ewma_prof.get('status') in ('WATCH', 'ALERT'):
+        alerts['productivity'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT' if ewma_prof['status'] == 'ALERT' else 'WARN',
+            'pill_text': ewma_prof.get('badge_label', 'EWMA Alert'),
+        }
+    elif prod_score is not None and prod_score < 70.0:
+        alerts['productivity'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{prod_score:.0f}% • <70%",
+        }
+
+    # 6. Innovation (Pending Verification Projects + <70%)
+    pending_innov_cnt = InnovationProject.objects.filter(
+        officer=target_user, is_verified=False
+    ).count()
+    innov_mod = mod_map.get('innovation', {})
+    innov_score = innov_mod.get('score')
+    if pending_innov_cnt > 0:
+        alerts['innovation'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': f"{pending_innov_cnt} Pending",
+        }
+    elif innov_score is not None and innov_score < 70.0:
+        alerts['innovation'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{innov_score:.0f}% • <70%",
+        }
+
+    # 7. Patient Satisfaction / MyPSQ (<80% Target Jabatan)
+    mypsq_prof = get_mypsq_rolling_profile(target_user, window_days=90, target_pct=80.0)
+    if mypsq_prof.get('has_data') and mypsq_prof.get('score_pct', 100) < 80.0:
+        pct_val = int(round(mypsq_prof['score_pct']))
+        alerts['mypsq'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT' if pct_val < 70 else 'WARN',
+            'pill_text': f"{pct_val}% • <80%",
+        }
+
+    # 8. Stress Management / EI (Watch/Alert Surveillance)
+    ei_prof = get_ei_wellness_profile(target_user, window_days=365)
+    if ei_prof.get('status') in ('WATCH', 'ALERT'):
+        alerts['emotional_intelligence'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT' if ei_prof['status'] == 'ALERT' else 'WARN',
+            'pill_text': ei_prof.get('badge_label', 'EI Alert'),
+        }
+
+    # 9. Teamwork & Collaboration (<70% Attainment)
+    team_prof = get_teamwork_recognition_profile(target_user, window_days=365)
+    if team_prof.get('has_data') and team_prof.get('attainment_pct', 100) < 70:
+        alerts['teamwork'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': f"{team_prof['attainment_pct']}% • <70%",
+        }
+
+    # 10. Training & Mentorship (Pending Verification Sessions + <70%)
+    pending_mentor_cnt = MentorshipSession.objects.filter(
+        mentor=target_user, participant_role='mentor', is_verified=False
+    ).count()
+    mentor_mod = mod_map.get('mentorship', {})
+    mentor_score = mentor_mod.get('score')
+    if pending_mentor_cnt > 0:
+        alerts['mentorship'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'WARN',
+            'pill_text': f"{pending_mentor_cnt} Pending",
+        }
+    elif mentor_score is not None and mentor_score < 70.0:
+        alerts['mentorship'] = {
+            'has_alert': True,
+            'needs_action': True,
+            'tier': 'ALERT',
+            'pill_text': f"{mentor_score:.0f}% • <70%",
+        }
+
+    pillar_counts = {
+        'Clinical': sum(
+            1 for k in ('clinical_delivery', 'documentation', 'policies', 'cpd')
+            if alerts.get(k, {}).get('needs_action')
+        ),
+        'Operational': sum(
+            1 for k in ('productivity', 'innovation')
+            if alerts.get(k, {}).get('needs_action')
+        ),
+        'Interpersonal': sum(
+            1 for k in ('mypsq', 'emotional_intelligence', 'teamwork', 'mentorship')
+            if alerts.get(k, {}).get('needs_action')
+        ),
+    }
+    return alerts, pillar_counts
+
+
 def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
     """Agregasi 10 modul untuk semua staf HOD.
 
@@ -278,6 +493,8 @@ def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
             'denominator': 0,
             'has_records': False,
             'pending': False,
+            'low_count': 0,
+            'pending_staff_count': 0,
         }
         for key, label in MODULE_ORDER
     }
@@ -335,16 +552,40 @@ def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
             )
             if module['status'] in ('PENDING_VERIFICATION', 'PROVISIONAL'):
                 bucket['pending'] = True
+                bucket['pending_staff_count'] += 1
             if module['key'] == 'clinical_delivery':
                 bucket['denominator'] += int(module['denominator'] or 0)
                 if isinstance(module['raw_value'], (int, float)):
                     bucket['numerator'] += float(module['raw_value'])
             if module['score'] is not None:
-                bucket['scores'].append(float(module['score']))
+                score_val = float(module['score'])
+                bucket['scores'].append(score_val)
+                if score_val < 70.0:
+                    bucket['low_count'] += 1
+
+    hod_card_meta = {
+        'clinical_delivery': ('CLINICAL', 'cts_module', 'Skills', 'Audit Klinikal ➔'),
+        'documentation': ('CLINICAL', 'cts_module', 'Documentation', 'Audit SLA ➔'),
+        'cpd': ('CLINICAL', 'cts_module', 'Knowledge', 'Semak CPD ➔'),
+        'policies': ('CLINICAL', 'cts_module', 'Policies', 'Audit Polisi ➔'),
+        'productivity': ('OPERATIONAL', 'operational_module', 'Productivity', 'Semak EWMA ➔'),
+        'innovation': ('OPERATIONAL', 'operational_module', 'Innovation', 'Sah Inovasi ➔'),
+        'mypsq': ('INTERPERSONAL', 'interpersonal_module', 'Patient', 'Lihat MyPSQ ➔'),
+        'emotional_intelligence': ('INTERPERSONAL', 'interpersonal_module', 'EI', 'Pantau EI ➔'),
+        'teamwork': ('INTERPERSONAL', 'interpersonal_module', 'Teamwork', 'Lihat Kudos ➔'),
+        'mentorship': ('INTERPERSONAL', 'interpersonal_module', 'Mentorship', 'Sah Latihan ➔'),
+    }
+    total_cohort_staff = len(staff_users)
 
     cards = []
     for key, label in MODULE_ORDER:
         bucket = buckets[key]
+        pillar, url_name, tab_name, cta = hod_card_meta.get(
+            key, ('MODULE', 'cts_module', 'Skills', 'Buka ➔')
+        )
+        low_count = bucket['low_count']
+        pending_staff_count = bucket['pending_staff_count']
+
         if key == 'clinical_delivery' and bucket['denominator']:
             score = round(
                 (bucket['numerator'] / bucket['denominator']) * 100.0,
@@ -365,6 +606,40 @@ def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
             status = 'ZERO' if score == 0 else 'OK'
             display = f'{score:.1f}%'
 
+        if total_cohort_staff == 0:
+            tier = 'INFO'
+            badge_label = 'Tiada Staf'
+            hint = 'Tiada pegawai dalam skop fasiliti semasa.'
+        elif score is None and status == 'PENDING_VERIFICATION':
+            tier = 'INFO'
+            badge_label = 'Menunggu Sah'
+            hint = f"{pending_staff_count} staf mempunyai rekod menunggu pengesahan HOD."
+        elif score is None:
+            tier = 'WARN'
+            badge_label = 'Tiada Rekod'
+            hint = f"Belum ada rekod aktif daripada {total_cohort_staff} staf."
+        elif score < 70.0:
+            tier = 'ALERT'
+            badge_label = 'Perlu Perhatian'
+            if key == 'clinical_delivery':
+                hint = f"{int(bucket['numerator'])}/{n} kes capai sasaran • {low_count} staf <70%."
+            else:
+                hint = f"{low_count} drpd {n} staf bawah 70% • Purata {score:.1f}%."
+        elif low_count > 0:
+            tier = 'WARN'
+            badge_label = f"{low_count} Staf <70%"
+            hint = f"Purata {score:.1f}%, namun {low_count} staf di bawah sasaran 70%."
+        elif score < 80.0:
+            tier = 'WARN'
+            badge_label = 'Sederhana'
+            unit_lbl = 'kes kohort' if key == 'clinical_delivery' else 'staf aktif'
+            hint = f"Purata {score:.1f}% merentas {n} {unit_lbl} (Sasaran ≥80%)."
+        else:
+            tier = 'OK'
+            badge_label = 'Optimal'
+            unit_lbl = 'kes kohort' if key == 'clinical_delivery' else 'staf aktif'
+            hint = f"Purata cemerlang merentas {n} {unit_lbl}."
+
         cards.append({
             'key': key,
             'label': label,
@@ -374,6 +649,15 @@ def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
             'n': n,
             'has_records': bucket['has_records'],
             'is_pooled': key == 'clinical_delivery',
+            'pillar': pillar,
+            'url_name': url_name,
+            'tab_name': tab_name,
+            'cta': cta,
+            'tier': tier,
+            'badge_label': badge_label,
+            'hint': hint,
+            'low_count': low_count,
+            'pending_staff_count': pending_staff_count,
         })
 
     return cards, summaries
@@ -1039,8 +1323,13 @@ def hod_dashboard(request):
         'actual_policy': actual_policy,
         'mo_names': mo_names,
         'z_mo_data': z_mo_data,
+        'dept': dept,
         'kpi_actuals': kpi_actuals,
         'hod_module_scorecards': hod_module_scorecards,
+        'hod_module_alert_count': (
+            sum(1 for c in hod_module_scorecards if c.get('tier') in ('ALERT', 'WARN'))
+            if total_staff > 0 else 0
+        ),
         'hod_staff_summaries': hod_staff_summaries,
         'hod_officer_preview': hod_officer_preview,
         'selected_hod_staff': selected_hod_staff,
@@ -1866,6 +2155,9 @@ def cts_view(request):
         'pending_cpd_claims': pending_cpd_claims,
         'all_cpd_claims': all_cpd_claims,
     }
+    hod_module_alerts, hod_pillar_alerts = _build_hod_10_module_alerts(target_user)
+    context['hod_module_alerts'] = hod_module_alerts
+    context['hod_pillar_alerts'] = hod_pillar_alerts
     return render(request, 'dashboard/clinical_view.html', context)
 # ==========================================
 # MODUL OPERASIONAL
@@ -2096,8 +2388,8 @@ def operational_view(request):
             annotation_text="WRVU Lower Bound (25.09)"
         )
         fig_area.update_layout(
-            height=300,
-            margin=dict(l=10, r=15, t=25, b=10),
+            height=370,
+            margin=dict(l=15, r=20, t=30, b=15),
             paper_bgcolor='rgba(0,0,0,0)',
             plot_bgcolor='rgba(0,0,0,0)',
             font=dict(color="#150a35"),
@@ -2214,6 +2506,9 @@ def operational_view(request):
         'hod_name': hod_name,
         'hod_facility_label': hod_facility_label,
     }
+    hod_module_alerts, hod_pillar_alerts = _build_hod_10_module_alerts(selected_staff)
+    context['hod_module_alerts'] = hod_module_alerts
+    context['hod_pillar_alerts'] = hod_pillar_alerts
     return render(request, 'dashboard/operational_view.html', context)
 
 # ==========================================
@@ -2370,11 +2665,23 @@ def interpersonal_view(request):
 
     # Lukis Graf Garis (Line Chart) Rolling 3-Month MyPSQ (%) vs Sasaran Jabatan 80%
     fig_mypsq = go.Figure()
+    # Jalur zon warna halus untuk menonjolkan paras pencapaian sasaran jabatan
+    fig_mypsq.add_hrect(y0=80, y1=110, fillcolor="rgba(22, 163, 74, 0.06)", line_width=0)
+    fig_mypsq.add_hrect(y0=70, y1=80, fillcolor="rgba(217, 119, 6, 0.07)", line_width=0)
+    fig_mypsq.add_hrect(y0=0, y1=70, fillcolor="rgba(220, 38, 38, 0.05)", line_width=0)
+
     fig_mypsq.add_hline(
         y=80.0,
         line_dash="dash",
+        line_width=2,
         line_color="#16a34a",
         annotation_text="Sasaran Jabatan (80% / 4.0★)",
+        annotation_position="top left",
+        annotation_font=dict(color="#15803d", size=11, weight="bold"),
+        annotation_bgcolor="rgba(220, 252, 231, 0.94)",
+        annotation_bordercolor="#86efac",
+        annotation_borderwidth=1,
+        annotation_borderpad=3,
     )
     m_series = mypsq_rolling.get('monthly_series', [])
     if any(pt['score_pct'] is not None for pt in m_series):
@@ -2385,16 +2692,33 @@ def interpersonal_view(request):
             if pt['score_pct'] is not None else "No Data"
             for pt in m_series
         ]
+        text_positions = [
+            'top left' if idx == len(x_months) - 1 else 'top center'
+            for idx in range(len(x_months))
+        ]
+        point_colors = [
+            '#94a3b8' if pt['score_pct'] is None
+            else ('#16a34a' if pt['score_pct'] >= 80.0 else ('#d97706' if pt['score_pct'] >= 70.0 else '#dc2626'))
+            for pt in m_series
+        ]
         fig_mypsq.add_trace(go.Scatter(
             x=x_months,
             y=y_scores,
             mode='lines+markers+text',
             connectgaps=True,
+            fill='tozeroy',
+            fillcolor='rgba(109, 62, 196, 0.11)',
             text=text_labels,
-            textposition='top center',
-            textfont=dict(color='#150a35', size=11, weight='bold'),
-            line=dict(color='#6d3ec4', width=3.5),
-            marker=dict(size=10, color='#150a35', line=dict(color='white', width=2)),
+            textposition=text_positions,
+            textfont=dict(color='#150a35', size=11.5, weight='bold'),
+            cliponaxis=False,
+            line=dict(color='#6d3ec4', width=4),
+            marker=dict(
+                size=13,
+                color=point_colors,
+                symbol='circle',
+                line=dict(color='#ffffff', width=2.5),
+            ),
             name='MyPSQ Score (%)',
         ))
     else:
@@ -2406,13 +2730,13 @@ def interpersonal_view(request):
         ))
 
     fig_mypsq.update_layout(
-        height=235,
-        margin=dict(t=28, b=20, l=35, r=20),
+        height=275,
+        margin=dict(t=40, b=24, l=44, r=42),
         paper_bgcolor='rgba(0,0,0,0)',
-        plot_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='rgba(250, 248, 255, 0.55)',
         font=dict(color="#150a35"),
-        yaxis=dict(range=[0, 110], gridcolor='#e7dff2', title='Satisfaction (%)'),
-        xaxis=dict(showgrid=False),
+        yaxis=dict(range=[0, 120], gridcolor='#e7dff2', gridwidth=1, title='Satisfaction (%)'),
+        xaxis=dict(showgrid=True, gridcolor='rgba(109, 62, 196, 0.08)'),
         showlegend=False,
     )
     mypsq_trend_chart_html = fig_mypsq.to_html(
@@ -2522,12 +2846,12 @@ def interpersonal_view(request):
                 x=["Tiada Data"], y=[None], mode='markers', name='No Data'
             ))
         fig_ei_trend.update_layout(
-            height=210,
-            margin=dict(t=25, b=15, l=35, r=20),
+            height=340,
+            margin=dict(t=32, b=28, l=45, r=24),
             paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            yaxis=dict(range=[0, 105], gridcolor='#e7dff2', title='Composite (%)'),
-            xaxis=dict(showgrid=False),
+            plot_bgcolor='rgba(250, 248, 255, 0.55)',
+            yaxis=dict(range=[0, 108], gridcolor='#e7dff2', title='Composite (%)'),
+            xaxis=dict(showgrid=True, gridcolor='rgba(109, 62, 196, 0.08)'),
             showlegend=False,
         )
         ei_trend_chart_html = fig_ei_trend.to_html(
@@ -2636,6 +2960,9 @@ def interpersonal_view(request):
         'mypsq_feedbacks': mypsq_feedbacks,
         'dim_scores': dim_scores,
     }
+    hod_module_alerts, hod_pillar_alerts = _build_hod_10_module_alerts(target_user)
+    context['hod_module_alerts'] = hod_module_alerts
+    context['hod_pillar_alerts'] = hod_pillar_alerts
     return render(request, 'dashboard/interpersonal_view.html', context)
 
 # ==========================================
@@ -2682,18 +3009,6 @@ def _parse_datetime_value(value, default=None):
             timezone.get_default_timezone(),
         )
     return parsed
-
-
-def _hash_patient_ref(value):
-    """
-    Tukar MRN/ID pesakit kepada rujukan pseudonim SHA-256 (16 aksara).
-    Nilai asal TIDAK disimpan di pangkalan data.
-    """
-    raw = (value or '').strip().upper()
-    if not raw:
-        raw = f"UNKNOWN-{date.today().isoformat()}"
-    digest = hashlib.sha256(raw.encode('utf-8')).hexdigest()[:16].upper()
-    return f"REF-{digest}"
 
 
 # Nilai checkbox q1-q3 mesti sepadan dengan atribut value dalam _clinical.html.
@@ -3120,14 +3435,18 @@ def _save_clinical_procedure(request, form_type, profile):
         request.POST.get('procedure_date'),
         'Tarikh prosedur',
     )
-    score_val = _required_float(
-        request.POST.get('score'),
-        'Skor prosedur',
-        minimum=0.0,
-        maximum=100.0,
-    )
+
+    raw_nric = (request.POST.get('patient_nric') or '').strip()
+    raw_mrn = (request.POST.get('patient_id') or '').strip()
+    hashed_ref = _hash_patient_ref(raw_nric or raw_mrn) if (raw_nric or raw_mrn) else None
 
     if clinical_domain == 'CTS':
+        score_val = _required_float(
+            request.POST.get('score'),
+            'Skor prosedur',
+            minimum=0.0,
+            maximum=100.0,
+        )
         facility = _required_choice(
             request.POST.get('facility'),
             CTS_FACILITIES,
@@ -3244,19 +3563,65 @@ def _save_clinical_procedure(request, form_type, profile):
         ed_screening = _optional_text(request.POST.get('ed_screening'), max_length=30)
         dietitian_referral_date = _optional_date(request.POST.get('dietitian_referral_date'), 'Dietitian Referral Date')
 
+        # Kesan sama ada pesakit ini ialah 1st Visit (Baseline) atau 2nd+ Visit (Follow-Up)
+        has_prior_visit = False
+        if hashed_ref and ProcedureLog.objects.filter(officer=request.user, patient_ref=hashed_ref).exists():
+            has_prior_visit = True
+        elif raw_mrn:
+            prior_doc = (
+                DocumentationLog.objects.filter(
+                    officer=request.user,
+                    patient_id__istartswith=raw_mrn,
+                    procedure__isnull=False,
+                )
+                .select_related('procedure')
+                .first()
+            )
+            if prior_doc:
+                has_prior_visit = True
+                if prior_doc.procedure and prior_doc.procedure.patient_ref:
+                    hashed_ref = prior_doc.procedure.patient_ref
+
+        is_followup = has_prior_visit or (request.POST.get('is_followup_visit') or '').strip() == '1'
         target_raw = (request.POST.get('target') or '').strip()
-        if target_raw not in ('Yes', 'No'):
-            raise ValidationError('Sila pilih status pencapaian target.')
-        target_achieved = (target_raw == 'Yes')
+
+        if is_followup:
+            if target_raw in ('Yes', 'No'):
+                target_achieved = (target_raw == 'Yes')
+            else:
+                bp_ok = (systolic_bp < 140 and diastolic_bp < 90)
+                if hba1c_percent is not None:
+                    target_achieved = (hba1c_percent < 7.0) and bp_ok
+                else:
+                    target_achieved = bp_ok
+        else:
+            # 1st Visit (Baseline): jika pilihan target tidak dihantar, simpan sebagai None (tiada penalti CUSUM)
+            if target_raw in ('Yes', 'No'):
+                target_achieved = (target_raw == 'Yes')
+            else:
+                target_achieved = None
+
+        raw_score_str = (request.POST.get('score') or '').strip()
+        if raw_score_str:
+            score_val = _required_float(
+                raw_score_str,
+                'Skor prosedur',
+                minimum=0.0,
+                maximum=100.0,
+            )
+        else:
+            if target_achieved is True:
+                score_val = 100.0
+            elif target_achieved is False:
+                score_val = 75.0
+            else:
+                score_val = 85.0  # 1st Visit (Baseline Encounter)
+
         primary_diagnosis = _optional_text(request.POST.get('dm_type'), max_length=200)
         previous_intervention = None
         lvef_percent = None
         coronary_anatomy = None
         nyha_class = None
-
-    raw_nric = (request.POST.get('patient_nric') or '').strip()
-    raw_mrn = (request.POST.get('patient_id') or '').strip()
-    hashed_ref = _hash_patient_ref(raw_nric or raw_mrn) if (raw_nric or raw_mrn) else None
 
     with transaction.atomic():
         proc_obj = ProcedureLog.objects.create(
@@ -3301,19 +3666,18 @@ def _save_clinical_procedure(request, form_type, profile):
         )
 
         # PENJANAAN TIKET DOKUMENTASI AUTOMATIK (SLA 4 JAM BERMULA)
+        # Jangan simpan MRN/nama mentah dalam log dokumentasi.
         pt_mrn = (request.POST.get('patient_id') or '').strip()
-        pt_name = (request.POST.get('patient_name') or '').strip()
-        if pt_mrn and pt_name:
-            patient_display = f"{pt_mrn} ({pt_name})"
-        elif pt_mrn:
-            patient_display = pt_mrn
-        else:
-            patient_display = f"CASE-{proc_obj.id:04d}"
+        patient_token = (
+            _hash_patient_ref(pt_mrn)
+            if pt_mrn
+            else (hashed_ref or _hash_patient_ref(''))
+        )
 
         DocumentationLog.objects.create(
             officer=request.user,
             procedure=proc_obj,
-            patient_id=patient_display[:100],
+            patient_id=patient_token[:100],
             encounter_type=f"{proc_name} [{clinical_domain}]",
             encounter_at=timezone.now(),
             completed_at=None,
@@ -3682,7 +4046,7 @@ def _format_hours_minutes(hours):
 def _build_patients_context(user, raw_query=''):
     """Bina direktori pesakit, graf trend HbA1c & timeline rawatan berasaskan MRN / Hash NRIC."""
     query = (raw_query or '').strip()
-    hashed_query = _hash_patient_ref(query) if query else ''
+    lookup_tokens = set(patient_lookup_tokens(query)) if query else set()
 
     procs = list(
         ProcedureLog.objects.filter(officer=user)
@@ -3726,8 +4090,8 @@ def _build_patients_context(user, raw_query=''):
             if (
                 q_lower in pt['display_label'].lower()
                 or q_lower in pt['key'].lower()
-                or pt['ref_badge'] == hashed_query
-                or pt['key'] == hashed_query
+                or pt['ref_badge'] in lookup_tokens
+                or pt['key'] in lookup_tokens
             )
         ]
 
@@ -4622,7 +4986,16 @@ def staff_dashboard_view(request):
     if not profile or profile.role != 'STAFF':
         return redirect('login')
 
-    section = request.GET.get('section', 'Dashboard')
+    raw_section = request.GET.get('section', 'Dashboard')
+    clinical_subview = (request.GET.get('subview') or '').strip().lower()
+    if raw_section == 'Patients':
+        section = 'Clinical'
+        clinical_subview = 'patients'
+    else:
+        section = raw_section
+        if not clinical_subview:
+            clinical_subview = 'patients' if request.GET.get('patient_q') else 'entry'
+
     cusum_late_count = 0
     cusum_pending_count = 0
     
@@ -4645,11 +5018,15 @@ def staff_dashboard_view(request):
                 )
                 return redirect(f'/staff/?section={section}')
 
+            visit_label = (
+                "Lawatan Susulan (CUSUM Evaluated)"
+                if (request.POST.get('is_followup_visit') or '').strip() == '1'
+                else "Lawatan Pertama (Baseline)"
+            )
             messages.success(
                 request,
-                f"✅ Rekod klinikal {clinical_domain} '{proc_name}' "
-                f"({score_val:.0f}%) untuk "
-                f"{procedure_date.strftime('%d %b %Y')} disimpan.",
+                f"✅ Rekod klinikal {clinical_domain} '{proc_name}' [{visit_label}] "
+                f"untuk {procedure_date.strftime('%d %b %Y')} disimpan.",
             )
 
         elif form_type == 'doc':
@@ -4701,9 +5078,10 @@ def staff_dashboard_view(request):
                 )
                 return redirect(f'/staff/?section={section}')
 
+            hashed_patient_id = _hash_patient_ref(patient_ref)
             DocumentationLog.objects.create(
                 officer=request.user,
-                patient_id=_hash_patient_ref(patient_ref),
+                patient_id=hashed_patient_id,
                 encounter_type=encounter_type,
                 encounter_at=encounter_at,
                 completed_at=completed_at,
@@ -4716,7 +5094,7 @@ def staff_dashboard_view(request):
             )
             messages.success(
                 request,
-                f"✅ Rekod dokumentasi {patient_ref} disimpan "
+                f"✅ Rekod dokumentasi {hashed_patient_id} disimpan "
                 f"({delay_hours:.1f} jam)."
             )
 
@@ -5173,9 +5551,18 @@ def staff_dashboard_view(request):
     donut_html = ""
     gauge_html = ""
     area_html = ""
-    module_scores = None
-    module_results = []
-    scorable_modules_count = 0
+    module_scores = get_module_scores(request.user)
+    module_results = module_scores['modules']
+    scorable_modules_count = module_scores['scorable_count']
+    doc_snap = CusumSnapshot.objects.filter(
+        officer=request.user,
+        module='documentation',
+    ).first()
+    pending_doc_cnt = DocumentationLog.objects.filter(
+        officer=request.user,
+        is_completed=False,
+    ).count()
+
     productivity_ewma = get_productivity_ewma_profile(request.user, window_days=30)
     innovation_milestone = get_innovation_milestone_profile(request.user)
     mypsq_rolling = get_mypsq_rolling_profile(request.user, window_days=90)
@@ -5195,6 +5582,64 @@ def staff_dashboard_view(request):
     task_vel_caption = "Tiada log produktiviti direkodkan."
     prod_trend_caption = "Tiada rekod produktiviti harian direkodkan."
     mypsq_gauge_caption = "Sasaran KKM: 4.5 / 5.0 | Tiada penilaian pesakit lagi."
+
+    staff_module_alerts = {}
+    for mod in module_results:
+        m_key = mod['key']
+        m_score = mod['score']
+        m_status = mod['status']
+
+        if m_key == 'documentation' and pending_doc_cnt > 0:
+            m_tier = 'WARN'
+            m_pill = f"{pending_doc_cnt} Pending"
+            m_msg = f"Anda mempunyai {pending_doc_cnt} nota klinikal menunggu pengesahan SLA 4 jam. Lengkapkan segera untuk elak pelanggaran SLA."
+        elif m_key == 'documentation' and doc_snap and doc_snap.state in ('WATCH', 'ALERT'):
+            m_tier = 'ALERT' if doc_snap.state == 'ALERT' else 'WARN'
+            m_pill = f"CUSUM {doc_snap.get_state_display()}"
+            m_msg = f"Isyarat CUSUM Dokumentasi ({doc_snap.cusum_value:.4f}). Pastikan semua nota pesakit disahkan dalam tempoh 4 jam."
+        elif m_status in ('NO_DATA', 'INVALID_DATA'):
+            m_tier = 'WARN'
+            m_pill = 'Belum Diisi'
+            m_msg = f"Modul ini belum mempunyai rekod sah ({mod['reason'] or 'tiada data'}). Kemas kini rekod untuk melengkapkan profil PRI anda."
+        elif m_status == 'PENDING_VERIFICATION':
+            m_tier = 'INFO'
+            m_pill = 'Menunggu Sah'
+            m_msg = mod['reason'] or 'Rekod anda telah dihantar dan sedang menunggu pengesahan HOD.'
+        elif m_score is not None and m_score < 70.0:
+            m_tier = 'ALERT'
+            m_pill = f"{m_score:.0f}% • <70%"
+            m_msg = f"Skor semasa {m_score:.1f}% berada di bawah tahap minimum 70%. Tambah bukti aktiviti untuk meningkatkan skor modul ini."
+        elif m_score is not None and m_score < 80.0:
+            m_tier = 'WARN'
+            m_pill = f"{m_score:.0f}% • <80%"
+            m_msg = f"Skor semasa {m_score:.1f}% menghampiri penanda aras 80%. Tingkatkan sedikit lagi untuk mencapai status Optimal."
+        else:
+            m_tier = 'OK'
+            m_pill = ''
+            m_msg = ''
+
+        staff_module_alerts[m_key] = {
+            'has_alert': m_tier in ('ALERT', 'WARN', 'INFO'),
+            'needs_action': m_tier in ('ALERT', 'WARN'),
+            'tier': m_tier,
+            'pill_text': m_pill,
+            'action_msg': m_msg,
+        }
+
+    pillar_alert_counts = {
+        'Clinical': sum(
+            1 for k in ('clinical_delivery', 'documentation', 'policies', 'cpd')
+            if staff_module_alerts.get(k, {}).get('needs_action')
+        ),
+        'Operational': sum(
+            1 for k in ('productivity', 'innovation')
+            if staff_module_alerts.get(k, {}).get('needs_action')
+        ),
+        'Interpersonal': sum(
+            1 for k in ('mypsq', 'emotional_intelligence', 'teamwork', 'mentorship')
+            if staff_module_alerts.get(k, {}).get('needs_action')
+        ),
+    }
     
     if section == 'Dashboard':
         # 0A. DONUT CHART SEBENAR: PATIENT ACUITY MIX (ProcedureLog)
@@ -5383,19 +5828,7 @@ def staff_dashboard_view(request):
                 'is_urgent': False,
             })
 
-        # 1. Tarik Skor 10 Modul & Snapshot CUSUM Dokumentasi Sebenar
-        module_scores = get_module_scores(request.user)
-        module_results = module_scores['modules']
-        scorable_modules_count = module_scores['scorable_count']
-
-        doc_snap = CusumSnapshot.objects.filter(
-            officer=request.user,
-            module='documentation',
-        ).first()
-        pending_doc_cnt = DocumentationLog.objects.filter(
-            officer=request.user,
-            is_completed=False,
-        ).count()
+        # 1. Gunakan Skor 10 Modul & Snapshot CUSUM Dokumentasi yang telah dikira di atas
 
         bento_meta = {
             'clinical_delivery': ('CLINICAL', '?section=Clinical&tab=delivery', 'Log Prosedur ➔'),
@@ -5542,6 +5975,178 @@ def staff_dashboard_view(request):
         has_ei = by_key['emotional_intelligence']['has_records']
         has_team = by_key['teamwork']['has_records']
         has_mentor = by_key['mentorship']['has_records']
+
+        today_dt = timezone.localdate()
+        cur_year = today_dt.year
+        cur_month = today_dt.month
+
+        proc_month_cnt = ProcedureLog.objects.filter(
+            officer=request.user,
+            procedure_date__year=cur_year,
+            procedure_date__month=cur_month,
+        ).count()
+        proc_pct = min(100, int(round((proc_month_cnt / 4.0) * 100)))
+
+        cpd_year_pts = sum(
+            float(c.points or 0)
+            for c in CPDClaim.objects.filter(
+                officer=request.user,
+                event_date__year=cur_year,
+            ).exclude(status='REJECTED')
+        )
+        cpd_pct = min(100, int(round((cpd_year_pts / 50.0) * 100)))
+
+        policy_done_yr = PolicyDeclaration.objects.filter(
+            officer=request.user,
+            submitted_at__year=cur_year,
+        ).exists()
+        policy_pct_tracker = 100 if policy_done_yr else 0
+
+        doc_qs_all = DocumentationLog.objects.filter(officer=request.user)
+        doc_total_cnt = doc_qs_all.count()
+        doc_ontime_cnt = doc_qs_all.filter(is_completed=True, is_ontime=True).count()
+        doc_pct = (
+            min(100, int(round((doc_ontime_cnt / doc_total_cnt) * 100)))
+            if doc_total_cnt > 0 else 0
+        )
+
+        prod_month_cnt = ProductivityLog.objects.filter(
+            officer=request.user,
+            record_date__year=cur_year,
+            record_date__month=cur_month,
+        ).count()
+        prod_pct = min(100, int(round((prod_month_cnt / 20.0) * 100)))
+
+        innov_pts_sum = sum(
+            float(p.final_points or 0)
+            for p in InnovationProject.objects.filter(officer=request.user)
+        )
+        innov_pct = min(100, int(round((innov_pts_sum / 20.0) * 100)))
+
+        mypsq_month_cnt = MyPSQFeedback.objects.filter(
+            doctor=request.user,
+            created_at__year=cur_year,
+            created_at__month=cur_month,
+        ).count()
+        mypsq_pct_tracker = min(100, int(round((mypsq_month_cnt / 10.0) * 100)))
+
+        ei_month_cnt = EmotionalReflection.objects.filter(
+            officer=request.user,
+            record_date__year=cur_year,
+            record_date__month=cur_month,
+        ).count()
+        ei_pct = min(100, int(round((ei_month_cnt / 4.0) * 100)))
+
+        kudos_12m_pts = sum(
+            float(k.points or 0)
+            for k in PeerKudos.objects.filter(
+                receiver=request.user,
+                sent_at__date__gte=today_dt - timedelta(days=365),
+            )
+        )
+        team_pct = min(100, int(round((kudos_12m_pts / 30.0) * 100)))
+
+        mentor_hrs_sum = sum(
+            float(m.duration_hours or 0)
+            for m in MentorshipSession.objects.filter(
+                mentor=request.user,
+                participant_role='mentor',
+            )
+        )
+        mentor_pct = min(100, int(round((mentor_hrs_sum / 10.0) * 100)))
+
+        update_tracker_items = [
+            {
+                'key': 'procedure_log',
+                'title': 'Procedure Log',
+                'cadence': 'Monthly',
+                'detail': f'{proc_month_cnt}/4 kes bln ini',
+                'pct': proc_pct,
+                'has_record': has_proc,
+                'url': '?section=Clinical&tab=delivery',
+            },
+            {
+                'key': 'cpd_claim',
+                'title': 'CPD Claim',
+                'cadence': 'Yearly',
+                'detail': f'{cpd_year_pts:g}/50 mata thn ini',
+                'pct': cpd_pct,
+                'has_record': has_cpd,
+                'url': '?section=Clinical&tab=cpd',
+            },
+            {
+                'key': 'policies_sop',
+                'title': 'Policies (SOP)',
+                'cadence': 'Yearly',
+                'detail': '1/1 deklarasi thn ini' if policy_done_yr else '0/1 deklarasi thn ini',
+                'pct': policy_pct_tracker,
+                'has_record': has_policy,
+                'url': '?section=Clinical&tab=policy',
+            },
+            {
+                'key': 'doc_audit',
+                'title': 'Doc. Audit',
+                'cadence': 'Daily SLA',
+                'detail': f'{doc_ontime_cnt}/{doc_total_cnt} on-time (≤4j)',
+                'pct': doc_pct,
+                'has_record': has_docs,
+                'url': '?section=Clinical&tab=doc',
+            },
+            {
+                'key': 'productivity',
+                'title': 'Productivity',
+                'cadence': 'Daily/Mo',
+                'detail': f'{prod_month_cnt}/20 hari bln ini',
+                'pct': prod_pct,
+                'has_record': has_prod,
+                'url': '?section=Operational&tab=productivity',
+            },
+            {
+                'key': 'innovation',
+                'title': 'Innovation',
+                'cadence': 'Yearly',
+                'detail': f'{innov_pts_sum:g}/20 mata sasaran',
+                'pct': innov_pct,
+                'has_record': has_innov,
+                'url': '?section=Operational&tab=innovation',
+            },
+            {
+                'key': 'mypsq',
+                'title': 'Patient Exp. (MyPSQ)',
+                'cadence': 'Monthly',
+                'detail': f'{mypsq_month_cnt}/10 respons bln ini',
+                'pct': mypsq_pct_tracker,
+                'has_record': has_mypsq,
+                'url': '?section=Interpersonal&tab=patient',
+            },
+            {
+                'key': 'emotional_intelligence',
+                'title': 'Emotional Intel.',
+                'cadence': 'Weekly',
+                'detail': f'{ei_month_cnt}/4 refleksi bln ini',
+                'pct': ei_pct,
+                'has_record': has_ei,
+                'url': '?section=Interpersonal&tab=stress',
+            },
+            {
+                'key': 'teamwork',
+                'title': 'Teamwork (Kudos)',
+                'cadence': '12-Mo',
+                'detail': f'{kudos_12m_pts:g}/30 mata kudos',
+                'pct': team_pct,
+                'has_record': has_team,
+                'url': '?section=Interpersonal&tab=teamwork',
+            },
+            {
+                'key': 'mentorship',
+                'title': 'Mentorship',
+                'cadence': 'Yearly',
+                'detail': f'{mentor_hrs_sum:g}/10 jam bimbingan',
+                'pct': mentor_pct,
+                'has_record': has_mentor,
+                'url': '?section=Interpersonal&tab=mentorship',
+            },
+        ]
 
         # Active = mempunyai rekod; Ready = mempunyai skor sah (0-100).
         completed_modules_count = module_scores['recorded_count']
@@ -5751,50 +6356,163 @@ def staff_dashboard_view(request):
     )
     patients_context = (
         _build_patients_context(staff_user, request.GET.get('patient_q', ''))
-        if staff_user and section == 'Patients' else {}
+        if staff_user and section == 'Clinical' else {}
     )
 
     # --- TARIK NOTIFIKASI RASMI HOD KE STAFF ---
-    active_hod_feedbacks = HODFeedback.objects.filter(receiver_staff=request.user, is_acknowledged=False).order_by('-created_at')
+    active_hod_feedbacks = list(
+        HODFeedback.objects.filter(receiver_staff=request.user, is_acknowledged=False)
+        .select_related('sender_hod')
+        .order_by('-created_at')
+    )
 
-    # --- JANA DATA KALENDAR DINAMIK STAFF DARI DB SEBENAR ---
+    # --- 1. DATA KALENDAR DINAMIK STAFF (MENTORSHIP, SLA DOKUMENTASI, CPD & NOTIS HOD) ---
     staff_calendar_events = []
+    today_local = timezone.localdate()
 
-    # 1. Sesi Mentorship Dijadualkan
-    for m in MentorshipSession.objects.filter(mentor=request.user):
+    # A. Sesi Mentorship & Latihan Dijadualkan
+    for m in MentorshipSession.objects.filter(mentor=request.user).order_by('-session_date')[:15]:
         staff_calendar_events.append({
-            'title': f"Mentoring: {m.mentee_name}",
+            'title': f"Mentorship: {m.mentee_name}",
             'date': m.session_date.strftime('%Y-%m-%d'),
             'day': m.session_date.day,
             'type': 'duty',
-            'desc': f"Topic: {m.topic} ({m.duration_hours}h)"
+            'desc': f"{m.topic} ({m.duration_hours:g}h)"
         })
 
-    # 2. Peringatan Kelewatan Dokumentasi Pesakit
-    for ddoc in DocumentationLog.objects.filter(officer=request.user, is_ontime=False):
-        ev_day = ddoc.created_at.day if hasattr(ddoc, 'created_at') and ddoc.created_at else date.today().day
-        ev_date = ddoc.created_at.strftime('%Y-%m-%d') if hasattr(ddoc, 'created_at') and ddoc.created_at else date.today().strftime('%Y-%m-%d')
+    # B. Nota Klinikal Belum Tandatangan (SLA 4-Jam Aktif) & Rekod Lewat
+    for ddoc in DocumentationLog.objects.filter(officer=request.user, is_completed=False).order_by('-encounter_at')[:10]:
+        ref_dt = ddoc.encounter_at or ddoc.created_at
+        local_dt = timezone.localtime(ref_dt) if ref_dt else timezone.now()
         staff_calendar_events.append({
-            'title': f"Doc Action Due: {ddoc.patient_id}",
-            'date': ev_date,
-            'day': ev_day,
+            'title': f"4H SLA Due: {ddoc.patient_id}",
+            'date': local_dt.strftime('%Y-%m-%d'),
+            'day': local_dt.day,
             'type': 'pending',
-            'desc': f"Delayed entry ({ddoc.delay_hours}h)"
+            'desc': "Sila tandatangan nota klinikal sebelum tamat tempoh 4 jam"
         })
 
-    # 3. Maklum Balas HOD Rasmi Yang Perlu Diperakui
+    for ddoc in DocumentationLog.objects.filter(officer=request.user, is_completed=True, is_ontime=False).order_by('-created_at')[:8]:
+        local_dt = timezone.localtime(ddoc.created_at) if ddoc.created_at else timezone.now()
+        staff_calendar_events.append({
+            'title': f"Doc Audit (>4H): {ddoc.patient_id}",
+            'date': local_dt.strftime('%Y-%m-%d'),
+            'day': local_dt.day,
+            'type': 'pending',
+            'desc': f"Delayed entry ({ddoc.delay_hours:.1f}h)"
+        })
+
+    # C. Maklum Balas HOD Rasmi Yang Perlu Diperakui
     for fb in active_hod_feedbacks:
-        ev_day = fb.created_at.day if hasattr(fb, 'created_at') and fb.created_at else date.today().day
-        ev_date = fb.created_at.strftime('%Y-%m-%d') if hasattr(fb, 'created_at') and fb.created_at else date.today().strftime('%Y-%m-%d')
+        local_dt = timezone.localtime(fb.created_at) if fb.created_at else timezone.now()
         staff_calendar_events.append({
             'title': f"HOD Notice: {fb.module_reference}",
-            'date': ev_date,
-            'day': ev_day,
+            'date': local_dt.strftime('%Y-%m-%d'),
+            'day': local_dt.day,
             'type': 'fast-track',
-            'desc': fb.message_text[:40] + "..."
+            'desc': fb.message_text[:60]
         })
 
+    calendar_events_count = len(staff_calendar_events)
     calendar_events_json = json.dumps(staff_calendar_events, cls=DjangoJSONEncoder)
+
+    # --- 2. INBOX INTERAKSI DUA HALA (HOD <-> STAFF & PEER KUDOS SAHAJA) ---
+    inbox_items = []
+    for fb in active_hod_feedbacks[:5]:
+        sender_full = f"{fb.sender_hod.first_name} {fb.sender_hod.last_name}".strip()
+        sender_label = f"Dr. {sender_full}" if sender_full else f"Dr. {fb.sender_hod.username}"
+        inbox_items.append({
+            'kind': 'HOD',
+            'feedback_id': fb.id,
+            'sender': sender_label,
+            'badge': f"HOD • {fb.module_reference}",
+            'message': fb.message_text,
+            'time_display': timezone.localtime(fb.created_at).strftime('%d %b, %I:%M %p') if fb.created_at else 'Terkini',
+            'url': '?section=Dashboard',
+            'is_unread': True,
+        })
+
+    recent_received_kudos = list(
+        PeerKudos.objects.filter(receiver=request.user)
+        .select_related('sender')
+        .order_by('-sent_at', '-id')[:5]
+    )
+    cutoff_recent_kudos = timezone.now() - timedelta(days=7)
+    for k in recent_received_kudos:
+        peer_full = f"{k.sender.first_name} {k.sender.last_name}".strip()
+        peer_label = f"Dr. {peer_full}" if peer_full else f"Dr. {k.sender.username}"
+        is_new_kudos = bool(k.sent_at and k.sent_at >= cutoff_recent_kudos)
+        inbox_items.append({
+            'kind': 'KUDOS',
+            'feedback_id': None,
+            'sender': peer_label,
+            'badge': f"+{k.points} Pts • {k.category}",
+            'message': (k.message or '').strip() or 'Penghargaan kerjasama pasukan FMS.',
+            'time_display': timezone.localtime(k.sent_at).strftime('%d %b, %I:%M %p') if k.sent_at else 'Terkini',
+            'url': f"?section=Interpersonal&tab=teamwork&kudos_to={urllib.parse.quote(k.sender.username)}",
+            'is_unread': is_new_kudos,
+        })
+
+    inbox_unread_count = len(active_hod_feedbacks) + sum(
+        1 for item in inbox_items if item['kind'] == 'KUDOS' and item['is_unread']
+    )
+
+    # --- 3. NOTIFICATION BELL (STATUS PENGESAHAN MODUL & AMARAN SLA SAHAJA) ---
+    notification_items = []
+    notification_alert_count = 0
+
+    unsigned_docs_qs = DocumentationLog.objects.filter(officer=request.user, is_completed=False).order_by('-encounter_at')
+    unsigned_docs_cnt = unsigned_docs_qs.count()
+    if unsigned_docs_cnt > 0:
+        notification_alert_count += unsigned_docs_cnt
+        latest_doc = unsigned_docs_qs.first()
+        notification_items.append({
+            'level': 'ALERT',
+            'title': f"SLA Dokumentasi 4 Jam ({unsigned_docs_cnt} Kes)",
+            'detail': f"Kes {latest_doc.patient_id} sedang menunggu tandatangan nota klinikal.",
+            'time_display': 'Tindakan Segera',
+            'url': '?section=Clinical&tab=doc',
+        })
+
+    for claim in CPDClaim.objects.filter(officer=request.user, status='APPROVED').order_by('-verified_at', '-id')[:2]:
+        notification_items.append({
+            'level': 'VERIFIED',
+            'title': f"CPD Disahkan (+{claim.points} Mata)",
+            'detail': claim.topic,
+            'time_display': timezone.localtime(claim.verified_at).strftime('%d %b') if claim.verified_at else 'Disahkan HOD',
+            'url': '?section=Clinical&tab=cpd',
+        })
+
+    for proj in InnovationProject.objects.filter(officer=request.user, is_verified=True).order_by('-verified_at', '-id')[:2]:
+        notification_items.append({
+            'level': 'VERIFIED',
+            'title': f"Projek Inovasi Disahkan (+{proj.final_points:g} Pts)",
+            'detail': proj.project_title,
+            'time_display': timezone.localtime(proj.verified_at).strftime('%d %b') if proj.verified_at else 'Disahkan HOD',
+            'url': '?section=Operational&tab=innovation',
+        })
+
+    for sess in MentorshipSession.objects.filter(mentor=request.user, participant_role='mentor', is_verified=True).order_by('-verified_at', '-id')[:2]:
+        notification_items.append({
+            'level': 'VERIFIED',
+            'title': f"Sesi Mentorship Disahkan ({sess.duration_hours:g} Jam)",
+            'detail': f"{sess.mentee_name} ({sess.topic})",
+            'time_display': timezone.localtime(sess.verified_at).strftime('%d %b') if sess.verified_at else 'Disahkan HOD',
+            'url': '?section=Interpersonal&tab=mentorship',
+        })
+
+    recent_mypsq = MyPSQFeedback.objects.filter(
+        doctor=request.user,
+        created_at__date__gte=today_local - timedelta(days=14),
+    ).order_by('-created_at').first()
+    if recent_mypsq:
+        notification_items.append({
+            'level': 'INFO',
+            'title': f"Maklum Balas Pesakit MyPSQ ({recent_mypsq.average_score:.1f}/5.0 ★)",
+            'detail': (recent_mypsq.patient_comments or 'Penilaian baharu diterima melalui imbasan QR.').strip(),
+            'time_display': timezone.localtime(recent_mypsq.created_at).strftime('%d %b'),
+            'url': '?section=Interpersonal&tab=patient',
+        })
 
     # Senarai rakan sekerja sebenar untuk dropdown Teamwork (kecuali diri sendiri).
     peer_staff_list = User.objects.filter(profile__role='STAFF').exclude(
@@ -5829,7 +6547,13 @@ def staff_dashboard_view(request):
         'policy_audit_remaining_seconds': policy_audit_remaining_seconds,
         'latest_policy_decl': latest_policy_decl,
         'section': section,
+        'clinical_subview': clinical_subview,
         'calendar_events_json': calendar_events_json,
+        'calendar_events_count': calendar_events_count,
+        'inbox_items': inbox_items,
+        'inbox_unread_count': inbox_unread_count,
+        'notification_items': notification_items,
+        'notification_alert_count': notification_alert_count,
         'active_hod_feedbacks': active_hod_feedbacks,
         'doc_logs': doc_logs,
         'prod_logs': prod_logs,
@@ -5843,6 +6567,8 @@ def staff_dashboard_view(request):
         'scorable_modules_count': scorable_modules_count,
         'bento_cards': bento_cards,
         'home_alert_count': home_alert_count,
+        'staff_module_alerts': staff_module_alerts,
+        'pillar_alert_counts': pillar_alert_counts,
         'recent_activities': recent_activities,
         'dashboard_schedule_items': dashboard_schedule_items,
         'acuity_caption': acuity_caption,
@@ -5874,6 +6600,7 @@ def staff_dashboard_view(request):
         'has_mentor': locals().get('has_mentor', False),
         'completed_modules_count': locals().get('completed_modules_count', 0),
         'portfolio_compliance_pct': locals().get('portfolio_compliance_pct', 0),
+        'update_tracker_items': locals().get('update_tracker_items', []),
         'cusum_pct': locals().get('cusum_pct', 85),
         'policy_pct': locals().get('policy_pct', 90),
 
@@ -6261,25 +6988,46 @@ def officer_profile_view(request):
     ]
 
     if target_user:
-        scores = calculate_pri_score(target_user, strict_data_honesty=True)
-        mod_scores = get_module_scores(target_user)['by_key']
-        score_clinical = scores.get('score_clinical', 0)
-        score_ops = scores.get('score_operational', 0)
-        score_interp = scores.get('score_interpersonal', 0)
-        score_cpd = scores.get('score_cpd') or 0
-        total_score = scores.get('pri_score', 0)
-        promotion_tier = scores.get('promotion_tier', 'No Data')
+        mod_payload = get_module_scores(target_user)
+        mod_scores = mod_payload['by_key']
+        score_clinical = _mean_score([
+            mod_scores.get('clinical_delivery', {}).get('score'),
+            mod_scores.get('documentation', {}).get('score'),
+            mod_scores.get('policies', {}).get('score'),
+            mod_scores.get('cpd', {}).get('score'),
+        ]) or 0.0
+        score_ops = _mean_score([
+            mod_scores.get('productivity', {}).get('score'),
+            mod_scores.get('innovation', {}).get('score'),
+        ]) or 0.0
+        score_interp = _mean_score([
+            mod_scores.get('mypsq', {}).get('score'),
+            mod_scores.get('emotional_intelligence', {}).get('score'),
+            mod_scores.get('teamwork', {}).get('score'),
+            mod_scores.get('mentorship', {}).get('score'),
+        ]) or 0.0
+        score_cpd = mod_scores.get('cpd', {}).get('score') or 0.0
+        avg_val = _mean_score([m.get('score') for m in mod_payload.get('modules', [])])
+        total_score = avg_val if avg_val is not None else 0.0
+        if avg_val is None:
+            promotion_tier = "No Data"
+        elif total_score >= 85:
+            promotion_tier = "Tier 1: Fast-Track Candidate"
+        elif total_score >= 70:
+            promotion_tier = "Tier 2: On-Track (Time-Based)"
+        else:
+            promotion_tier = "Tier 3: Action Required"
         grade_label = target_user.profile.get_department_display() if hasattr(target_user, 'profile') else 'Medical Officer'
         values = [
             round(float(mod_scores[k]['score']), 1) if mod_scores[k]['score'] is not None else 0
             for k in module_keys
         ]
     else:
-        score_clinical = 0
-        score_ops = 0
-        score_interp = 0
-        score_cpd = 0
-        total_score = 0
+        score_clinical = 0.0
+        score_ops = 0.0
+        score_interp = 0.0
+        score_cpd = 0.0
+        total_score = 0.0
         promotion_tier = "No Data"
         grade_label = "Unassigned"
         values = [0] * 10

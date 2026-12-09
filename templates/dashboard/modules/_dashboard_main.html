@@ -229,15 +229,41 @@
     {% endif %}
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 16px; margin-bottom: 26px;">
+<style>
+    .bento-coaching-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 26px;
+    }
+    .bento-coaching-card {
+        min-width: 0;
+        padding: 16px !important;
+    }
+    /* Susun kemas 2 lajur (5 baris x 2) apabila zoom in rapat atau skrin tablet */
+    @media (max-width: 900px) {
+        .bento-coaching-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+    }
+    /* Susun kemas 1 lajur apabila zoom in melampau atau skrin mudah alih kecil */
+    @media (max-width: 520px) {
+        .bento-coaching-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<div class="bento-coaching-grid">
     {% for card in bento_cards %}
-    <a href="{{ card.url }}" style="text-decoration: none; background: white; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease; box-shadow: 0 4px 12px rgba(21, 10, 53, 0.03);
+    <a href="{{ card.url }}" class="bento-coaching-card" style="text-decoration: none; background: white; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease; box-shadow: 0 4px 12px rgba(21, 10, 53, 0.03);
         border: 1.5px solid {% if card.tier == 'ALERT' %}#fecaca; background: #fffafa;{% elif card.tier == 'WARN' %}#fde68a; background: #fffdf5;{% elif card.tier == 'INFO' %}#d8c7f4;{% else %}#e7dff2;{% endif %}"
         onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 10px 22px rgba(21, 10, 53, 0.09)';"
         onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(21, 10, 53, 0.03)';">
         <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px;">
-                <span style="font-size: 9.5px; font-weight: 800; color: #6d3ec4; background: #f3edff; padding: 2px 8px; border-radius: 6px; letter-spacing: 0.4px;">{{ card.pillar }}</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;">
+                <span style="font-size: 9.5px; font-weight: 800; color: #6d3ec4; background: #f3edff; padding: 2px 8px; border-radius: 6px; letter-spacing: 0.4px; white-space: nowrap;">{{ card.pillar }}</span>
                 <span style="font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 12px;
                     {% if card.tier == 'ALERT' %}background: #fee2e2; color: #dc2626;
                     {% elif card.tier == 'WARN' %}background: #fef3c7; color: #b45309;
