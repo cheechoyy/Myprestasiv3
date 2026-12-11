@@ -20,6 +20,10 @@ from django.core.validators import FileExtensionValidator
 from django.db import transaction
 from django.db.models import Avg, Q
 from django.utils import timezone
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+
+from .i18n import get_request_language, set_request_language, translate
 
 # Import Data Simulasi (Mock Data)
 from .mock_data import STATE_CENTERS, MOCK_KLINIK, MOCK_CUSUM_DATA
@@ -54,21 +58,62 @@ from .models import (
 )
 
 
+def _ui_message(request, english, malay):
+    """Choose a bilingual message without translating dynamic values."""
+
+    return malay if get_request_language(request) == 'ms' else english
+
+
 def landing_page_view(request):
     """
     Paparan Landing Page Awam (Tema Merah Pastel)
     """
-    # Jika pengguna sudah log masuk, terus bawa ke portal masing-masing
-    if request.user.is_authenticated or request.session.get('role') == 'staff':
-        if request.session.get('role') == 'staff':
+    # Jika pengguna sudah log masuk, terus bawa ke portal masing-masing.
+    if request.user.is_authenticated:
+        role = getattr(getattr(request.user, 'profile', None), 'role', '')
+        if request.user.is_superuser or role == 'HPU_ADMIN':
+            return redirect('hpu_dashboard')
+        if role == 'STAFF':
             return redirect('staff_dashboard')
+        if role == 'AUDITOR':
+            return redirect('audit_dashboard')
         return redirect('hod_dashboard')
-        
+
+    if request.session.get('role') == 'staff':
+        return redirect('staff_dashboard')
+
     return render(request, 'dashboard/landing.html')
 
 # --- 2. LOGIK PENGURUSAN AKSES (LOGIN/LOGOUT DENGAN ROLE) ---
 def home_redirect(request):
     return redirect('login')
+
+
+def set_language_view(request):
+    """Persist the public/global language choice and return to the same page.
+
+    The endpoint accepts both GET (compact public switcher) and POST (settings
+    forms).  The next URL is validated to prevent an open redirect.
+    """
+
+    requested = request.POST.get('language') or request.GET.get('language')
+    set_request_language(request, requested)
+    next_url = (
+        request.POST.get('next')
+        or request.GET.get('next')
+        or request.META.get('HTTP_REFERER')
+    )
+    if not next_url or not url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = reverse('home')
+
+    # The page reload itself confirms the change.  Avoid carrying a message
+    # from an anonymous/public switch into the next login screen.
+    return redirect(next_url)
+
 
 def login_view(request):
     # Jika sudah log masuk, hantar ke portal masing-masing
@@ -105,15 +150,25 @@ def login_view(request):
                 request.session['role'] = 'staff'
                 request.session['staff_dept'] = user.profile.department
                 return redirect('staff_dashboard')
-                
+
+            elif user.profile.role == 'AUDITOR':
+                request.session['role'] = 'auditor'
+                return redirect('audit_dashboard')
+
         else:
-            messages.error(request, "❌ ID Pengguna atau Kata Laluan tidak sah.")
+            messages.error(
+                request,
+                f"❌ {translate('Invalid user ID or password.', get_request_language(request))}",
+            )
 
     return render(request, 'dashboard/login.html')
 
 # Pastikan 'def' rapat ke dinding kiri!
 def logout_view(request):
+    # Kekalkan pilihan bahasa selepas logout; Django logout memadam session.
+    language = get_request_language(request)
     logout(request)
+    set_request_language(request, language)
     # Buang role dari session apabila log keluar
     if 'role' in request.session:
         del request.session['role']
@@ -140,11 +195,17 @@ def register_view(request):
 
         # Validasi asas
         if password != confirm_password:
-            messages.error(request, "❌ Passwords do not match!")
+            messages.error(
+                request,
+                f"❌ {translate('Passwords do not match!', get_request_language(request))}",
+            )
             return redirect('register')
-        
+
         if User.objects.filter(username=user_ic).exists():
-            messages.error(request, "❌ User ID or IC Number is already registered.")
+            messages.error(
+                request,
+                f"❌ {translate('User ID or IC Number is already registered.', get_request_language(request))}",
+            )
             return redirect('register')
 
         # 1. Cipta Akaun User (Bawaan Django)
@@ -160,7 +221,10 @@ def register_view(request):
             department=department
         )
 
-        messages.success(request, "✅ Registration successful! Your account has been registered as Staff. Please login.")
+        messages.success(
+            request,
+            f"✅ {translate('Registration successful! Your account has been registered as Staff. Please login.', get_request_language(request))}",
+        )
         return redirect('login')
 
     return render(request, 'dashboard/register.html')
@@ -781,21 +845,34 @@ def hod_dashboard(request):
                     user.set_password(new_pass)
                     user.save()
                     update_session_auth_hash(request, user) # Elak auto-logout
-                    messages.success(request, "✅ HOD Profile & Password successfully updated.")
+                    messages.success(
+                        request,
+                        f"✅ {translate('HOD Profile & Password successfully updated.', get_request_language(request))}",
+                    )
                 else:
                     messages.error(request, "❌ Passwords do not match!")
                     return redirect(request.path + '?section=Profile')
             else:
-                messages.success(request, "✅ HOD Profile settings successfully updated.")
+                messages.success(
+                    request,
+                    f"✅ {translate('HOD Profile settings successfully updated.', get_request_language(request))}",
+                )
                 
             return redirect(request.path + '?section=Profile')
         elif request.POST.get('form_type') == 'system_settings':
-            # Simpan tetapan ke dalam Session Django
+            # Simpan tetapan ke dalam Session Django. Nilai bahasa lama
+            # (English (UK) / Bahasa Melayu) dinormalisasikan kepada en / ms.
             request.session['dark_mode'] = (request.POST.get('dark_mode') == 'on')
-            request.session['language'] = request.POST.get('language')
+            if 'language' in request.POST:
+                language = set_request_language(request, request.POST.get('language'))
+            else:
+                language = get_request_language(request)
             request.session['timezone'] = request.POST.get('timezone')
-            
-            messages.success(request, "✅ System preferences successfully updated.")
+
+            messages.success(
+                request,
+                f"✅ {translate('System preferences successfully updated.', language)}",
+            )
             return redirect(request.path + '?section=Settings')
         
     # === LOGIK SKOP HOD ===
@@ -5507,11 +5584,18 @@ def staff_dashboard_view(request):
             )
 
         elif form_type == 'system_settings':
-            # Simpan tetapan ke dalam Session Django
+            # Simpan tetapan ke dalam Session Django. Nilai bahasa lama
+            # (English (UK) / Bahasa Melayu) dinormalisasikan kepada en / ms.
             request.session['dark_mode'] = (request.POST.get('dark_mode') == 'on')
-            request.session['language'] = request.POST.get('language')
+            if 'language' in request.POST:
+                language = set_request_language(request, request.POST.get('language'))
+            else:
+                language = get_request_language(request)
             request.session['timezone'] = request.POST.get('timezone')
-            messages.success(request, "✅ System preferences successfully updated.")
+            messages.success(
+                request,
+                f"✅ {translate('System preferences successfully updated.', language)}",
+            )
             return redirect(f'/staff/?section={section}')
 
         elif form_type == 'complete_coaching':
@@ -6699,14 +6783,27 @@ def hpu_dashboard(request):
 
             if role == 'HOD':
                 if scope in ('FACILITY', 'STATE') and not state:
-                    messages.error(request, "Error: Skop HOD State/Facility memerlukan State.")
+                    messages.error(
+                        request,
+                        translate('Error: HOD State/Facility scope requires State.', get_request_language(request)),
+                    )
                     return redirect('hpu_dashboard')
                 if scope == 'FACILITY' and not facility:
-                    messages.error(request, "Error: Skop HOD Fasiliti memerlukan Facility/Clinic.")
+                    messages.error(
+                        request,
+                        translate('Error: HOD Facility scope requires Facility/Clinic.', get_request_language(request)),
+                    )
                     return redirect('hpu_dashboard')
 
             if User.objects.filter(username=username).exists():
-                messages.error(request, f"Error: User ID '{username}' already exists in database.")
+                messages.error(
+                    request,
+                    _ui_message(
+                        request,
+                        f"Error: User ID '{username}' already exists in database.",
+                        f"Ralat: ID Pengguna '{username}' sudah wujud dalam pangkalan data.",
+                    ),
+                )
             else:
                 new_user = User.objects.create_user(username=username, password=password)
                 UserProfile.objects.create(
@@ -6717,7 +6814,14 @@ def hpu_dashboard(request):
                     assigned_state=state,
                     hod_scope=scope if role == 'HOD' else 'NATIONAL'
                 )
-                messages.success(request, f"✅ User account '{username}' successfully registered and assigned to {facility}.")
+                messages.success(
+                    request,
+                    _ui_message(
+                        request,
+                        f"✅ User account '{username}' successfully registered and assigned to {facility}.",
+                        f"✅ Akaun pengguna '{username}' berjaya didaftarkan dan ditugaskan ke {facility}.",
+                    ),
+                )
             return redirect('hpu_dashboard')
 
         # 2. KEMAS KINI PROFIL PENGGUNA (ROLE, DEPT, FASILITI)
@@ -6738,10 +6842,16 @@ def hpu_dashboard(request):
 
                 if new_role == 'HOD':
                     if new_scope in ('FACILITY', 'STATE') and not new_state:
-                        messages.error(request, "Error: Skop HOD State/Facility memerlukan State.")
+                        messages.error(
+                            request,
+                            translate('Error: HOD State/Facility scope requires State.', get_request_language(request)),
+                        )
                         return redirect('hpu_dashboard')
                     if new_scope == 'FACILITY' and not new_facility:
-                        messages.error(request, "Error: Skop HOD Fasiliti memerlukan Facility/Clinic.")
+                        messages.error(
+                            request,
+                            translate('Error: HOD Facility scope requires Facility/Clinic.', get_request_language(request)),
+                        )
                         return redirect('hpu_dashboard')
 
                 profile, _ = UserProfile.objects.get_or_create(user=target_user)
@@ -6752,9 +6862,23 @@ def hpu_dashboard(request):
                 profile.hod_scope = new_scope if new_role == 'HOD' else 'NATIONAL'
                 profile.save()
 
-                messages.success(request, f"✅ Profile for '{original_username}' updated ({new_role} • {new_facility}).")
+                messages.success(
+                    request,
+                    _ui_message(
+                        request,
+                        f"✅ Profile for '{original_username}' updated ({new_role} • {new_facility}).",
+                        f"✅ Profil '{original_username}' dikemas kini ({new_role} • {new_facility}).",
+                    ),
+                )
             else:
-                messages.error(request, f"Error: User '{original_username}' not found.")
+                messages.error(
+                    request,
+                    _ui_message(
+                        request,
+                        f"Error: User '{original_username}' not found.",
+                        f"Ralat: Pengguna '{original_username}' tidak ditemui.",
+                    ),
+                )
             return redirect('hpu_dashboard')
 
         # 3. PADAM PENGGUNA
@@ -6762,9 +6886,31 @@ def hpu_dashboard(request):
             target_username = request.POST.get('target_username', '').strip()
             if target_username != request.user.username:
                 User.objects.filter(username=target_username).delete()
-                messages.success(request, f"🗑️ User account '{target_username}' has been deleted.")
+                messages.success(
+                    request,
+                    _ui_message(
+                        request,
+                        f"🗑️ User account '{target_username}' has been deleted.",
+                        f"🗑️ Akaun pengguna '{target_username}' telah dipadam.",
+                    ),
+                )
             else:
-                messages.error(request, "Error: You cannot delete your own administrative account.")
+                messages.error(
+                    request,
+                    f"Error: {translate('You cannot delete your own administrative account.', get_request_language(request))}",
+                )
+            return redirect('hpu_dashboard')
+
+        # 4. TETAPAN BAHASA HPU (en / ms)
+        elif form_type == 'system_settings':
+            if 'language' in request.POST:
+                language = set_request_language(request, request.POST.get('language'))
+            else:
+                language = get_request_language(request)
+            messages.success(
+                request,
+                f"✅ {translate('System preferences successfully updated.', language)}",
+            )
             return redirect('hpu_dashboard')
 
     # Dapatkan senarai semua profil pengguna
@@ -6777,6 +6923,45 @@ def hpu_dashboard(request):
         'hod_scope_choices': UserProfile.HOD_SCOPE_CHOICES,
     }
     return render(request, 'dashboard/hpu_dashboard.html', context)
+
+
+@login_required(login_url='/login/')
+def auditor_dashboard(request):
+    """Read-only aggregate quality-audit portal for the AUDITOR role.
+
+    The page deliberately exposes counts only.  It never renders patient
+    identifiers, staff clinical notes or free-text feedback.
+    """
+
+    role = getattr(getattr(request.user, 'profile', None), 'role', '')
+    if not (request.user.is_superuser or role in {'AUDITOR', 'HPU_ADMIN'}):
+        return redirect('login')
+
+    if request.method == 'POST' and request.POST.get('form_type') == 'system_settings':
+        if 'language' in request.POST:
+            language = set_request_language(request, request.POST.get('language'))
+        else:
+            language = get_request_language(request)
+        messages.success(
+            request,
+            f"✅ {translate('System preferences successfully updated.', language)}",
+        )
+        return redirect('audit_dashboard')
+
+    context = {
+        'audit_staff_count': UserProfile.objects.filter(role='STAFF').count(),
+        'audit_hod_count': UserProfile.objects.filter(role='HOD').count(),
+        'audit_pending_cpd_count': CPDClaim.objects.filter(status='PENDING').count(),
+        'audit_verified_cpd_count': CPDClaim.objects.filter(status='APPROVED').count(),
+        'audit_pending_documentation_count': DocumentationLog.objects.filter(
+            is_completed=False
+        ).count(),
+        'audit_verified_procedure_count': ProcedureLog.objects.filter(
+            is_verified=True
+        ).count(),
+    }
+    return render(request, 'dashboard/auditor_dashboard.html', context)
+
 
 # ==========================================
 # OVERALL ANALYTICS (DRILL-DOWN FASA 1)
@@ -7536,7 +7721,13 @@ def patient_mypsq_view(request, doctor_username):
             patient_comments=comments
         )
         
-        messages.success(request, "Terima kasih! Maklum balas anda sangat berharga bagi kami.")
+        messages.success(
+            request,
+            translate(
+                'Thank you! Your feedback is very valuable to us.',
+                get_request_language(request),
+            ),
+        )
         return redirect('patient_mypsq_form', doctor_username=doctor_username)
 
     context = {

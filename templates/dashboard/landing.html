@@ -1,438 +1,416 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="ms">
+{% load static i18n_extras %}
+<!doctype html>
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem MyPrestasi - Kementerian Kesihatan Malaysia</title>
-
-    <!-- Fonts & Tailwind CSS CDN -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
-                    // PALET SAMA DENGAN HALAMAN LOG MASUK
-                    colors: {
-                        rose: {
-                            50: '#f3edff', 100: '#e7dff2', 200: '#d8c7f4',
-                            300: '#c8b6e8', 400: '#a577ff', 500: '#8554d4',
-                            600: '#6d3ec4', 700: '#5528a6', 800: '#201243',
-                            900: '#150a35', 950: '#150a35',
-                        }
-                    },
-                    animation: {
-                        'float': 'float 4s ease-in-out infinite',
-                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                        'fade-in-up': 'fadeInUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                    },
-                    keyframes: {
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0px)' },
-                            '50%': { transform: 'translateY(-8px)' },
-                        },
-                        fadeInUp: {
-                            '0%': { opacity: '0', transform: 'translateY(12px)' },
-                            '100%': { opacity: '1', transform: 'translateY(0)' },
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-        ::selection { background: #dccbff; color: #150a35; }
-
-        /* LATAR CORAK GRID HALUS (SAMA DENGAN PANEL KIRI LOG MASUK) */
-        .grid-pattern {
-            background-image:
-                linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
-            background-size: 48px 48px;
-            -webkit-mask-image: radial-gradient(ellipse at top left, #000 30%, transparent 75%);
-                    mask-image: radial-gradient(ellipse at top left, #000 30%, transparent 75%);
-        }
-
-        /* SCROLL ANIMATIONS (SLIDE & MERGE) */
-        .slide-hidden-left { opacity: 0; transform: translateX(-60px); transition: all 1s cubic-bezier(0.22, 1, 0.36, 1); }
-        .slide-hidden-right { opacity: 0; transform: translateX(60px); transition: all 1s cubic-bezier(0.22, 1, 0.36, 1); }
-        .slide-visible { opacity: 1; transform: translateX(0); }
-
-        /* GRID HALUS UNTUK LATAR CERAH (SEKSYEN TIGA TIANG) */
-        .grid-pattern-light {
-            background-image:
-                linear-gradient(rgba(85,40,166,0.06) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(85,40,166,0.06) 1px, transparent 1px);
-            background-size: 48px 48px;
-            -webkit-mask-image: radial-gradient(ellipse at top, #000 20%, transparent 70%);
-                    mask-image: radial-gradient(ellipse at top, #000 20%, transparent 70%);
-        }
-
-        /* BAR PRI: MENGISI BILA DI-SCROLL (TANPA JS, BAR TERUS PENUH) */
-        .pri-bar { width: var(--w); }
-        .pri-js .pri-bar { width: 0; transition: width 1.4s cubic-bezier(0.22, 1, 0.36, 1); }
-        .pri-js .pri-weights .pri-bar { transition-duration: 1s; }
-        .pri-js.is-filled .pri-bar { width: var(--w); }
-        .pri-shimmer { transform: translateX(-100%); }
-        .is-filled .pri-shimmer { animation: pri-shimmer 1.2s ease-in-out 1.5s 1 both; }
-        @keyframes pri-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-
-        /* KAD MUNCUL DARI BAWAH (BERPERINGKAT) */
-        .reveal-up { opacity: 0; transform: translateY(32px); }
-        .reveal-up.is-visible { opacity: 1; transform: translateY(0); }
-        .pillar-card.is-visible { transition-property: opacity, transform, box-shadow, border-color; transition-duration: 0.8s, 0.8s, 0.3s, 0.3s; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-
-        /* ZOOM GAMBAR LATAR HERO (IKUT KURSOR) */
-        .hero-bg {
-            transform: scale(1);
-            transform-origin: 50% 50%;
-            transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform-origin 0.4s ease-out;
-            will-change: transform;
-        }
-        .hero-bg.is-zoomed { transform: scale(1.15); }
-
-        /* Hormati tetapan pengguna yang tidak mahu animasi */
-        @media (prefers-reduced-motion: reduce) {
-            .slide-hidden-left, .slide-hidden-right { opacity: 1; transform: none; transition: none; }
-            .animate-float, .animate-pulse-slow, .animate-fade-in-up { animation: none !important; opacity: 1 !important; }
-            .hero-bg, .hero-bg.is-zoomed { transform: none; transition: none; }
-            .reveal-up { opacity: 1; transform: none; }
-            .pri-js .pri-bar { width: var(--w); transition: none; }
-            .pri-shimmer { display: none; }
-        }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="MyPrestasi connects the clinical, operational and interpersonal work of healthcare professionals with insights for continuous development.">
+    <title>{% t "MyPrestasi | Ministry of Health Malaysia" %}</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+    <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+    <script src="{% static 'js/landing.js' %}" defer></script>
 </head>
-<body class="bg-white font-sans text-slate-700 antialiased overflow-x-hidden">
-
-    <!-- NAVIGASI -->
-    <nav class="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 lg:px-16 2xl:px-24 py-4 flex justify-between items-center transition-all">
-        <!-- Susunan Logo Bersebelahan (Boleh Diklik) -->
-        <a href="/" class="flex items-center gap-4 group cursor-pointer rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-400/50" title="Laman Utama MyPrestasi">
-            <!-- Logo Jata Negara -->
-            <img src="https://upload.wikimedia.org/wikipedia/commons/2/26/Coat_of_arms_of_Malaysia.svg" alt="Jata Negara" class="h-10 md:h-12 w-auto transition-transform duration-300 group-hover:scale-105">
-
-            <!-- Garisan Pemisah -->
-            <div class="h-8 md:h-10 w-px bg-slate-200"></div>
-
-            <!-- Logo MyPrestasi -->
-            <img src="{% static 'images/myprestasi-logo-nobg.png' %}" alt="Logo MyPrestasi" class="h-8 md:h-10 w-auto transition-transform duration-300 group-hover:scale-105">
-        </a>
-        <a href="{% url 'login' %}" class="group inline-flex items-center gap-2 bg-rose-700 hover:bg-rose-800 active:bg-rose-900 text-white font-bold text-sm px-5 py-2.5 rounded-lg shadow-md shadow-rose-700/25 tracking-wide transition-colors duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-500/30">
-            System Login
-            <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-        </a>
-    </nav>
-
-    <!-- HERO SECTION -->
-    <section class="relative min-h-[85vh] pt-36 pb-28 px-6 lg:px-16 2xl:px-24 bg-rose-900 text-white overflow-hidden flex flex-col justify-center items-center text-center">
-        <!-- Latar Belakang (sama dengan panel kiri log masuk) -->
-        <img id="hero-bg" src="{% static 'images/login-bg.jpg' %}" alt="" aria-hidden="true" class="hero-bg absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none">
-        <div class="absolute inset-0 bg-gradient-to-br from-rose-900/90 via-rose-900/80 to-rose-800/70 pointer-events-none"></div>
-        <div class="absolute inset-0 grid-pattern pointer-events-none"></div>
-
-        <!-- Elemen Latar Belakang Beranimasi (Skala Fluid) -->
-        <div class="absolute top-10 left-10 w-[35vw] h-[35vw] max-w-[600px] max-h-[600px] bg-rose-600/25 rounded-full filter blur-[100px] animate-pulse-slow pointer-events-none"></div>
-        <div class="absolute bottom-10 right-10 w-[30vw] h-[30vw] max-w-[500px] max-h-[500px] bg-rose-500/20 rounded-full filter blur-[100px] animate-float pointer-events-none"></div>
-
-        <div class="relative z-10 max-w-[1400px] w-full mx-auto animate-fade-in-up flex flex-col items-center">
-            <span class="inline-block px-5 py-2 rounded-full bg-white/10 ring-1 ring-white/15 text-rose-200 text-xs sm:text-sm font-semibold tracking-[0.18em] uppercase mb-8">
-                INTELLIGENT PERFORMANCE PORTAL
-            </span>
-            <div class="h-1 w-12 bg-rose-400 rounded-full mb-6"></div>
-            <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white leading-tight mb-6">
-                Beyond Evaluation.<br>Your <span class="text-rose-400">Career Trajectory</span>.
-            </h1>
-            <p class="text-base md:text-lg text-white/75 max-w-2xl mx-auto mb-10 leading-relaxed">
-                MyPrestasi is an intelligent ecosystem designed to nurture, monitor, and empower individual excellence holistically and transparently across all departments.
-            </p>
-            <div class="flex flex-col sm:flex-row gap-4 justify-center">
-                <a href="{% url 'login' %}" class="group inline-flex items-center justify-center gap-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-base px-8 py-4 rounded-lg ring-1 ring-white/10 shadow-lg shadow-black/25 tracking-wide transition-colors duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-400/50">
-                    Explore Portal
-                    <svg class="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-7 7m7-7H6"/></svg>
-                </a>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <nav class="site-nav" data-site-nav aria-label="Main navigation">
+            <a class="site-brand" href="/" aria-label="MyPrestasi home">
+                <img class="government-logo" src="https://upload.wikimedia.org/wikipedia/commons/2/26/Coat_of_arms_of_Malaysia.svg" alt="Jata Negara">
+                <span class="brand-divider" aria-hidden="true"></span>
+                <img class="brand-logo" src="{% static 'images/myprestasi-logo-nobg.png' %}" alt="">
+                <span class="brand-name">MyPrestasi<span>KKM</span></span>
+            </a>
+            <button class="menu-toggle" type="button" aria-controls="section-menu" aria-expanded="false" aria-label="Open section navigation" data-menu-toggle hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <ul class="section-menu" id="section-menu" data-section-menu>
+                <li><a href="#understanding">{% t "About" %}</a></li>
+                <li><a href="#framework">{% t "Framework" %}</a></li>
+                <li><a href="#analytics">{% t "Analytics" %}</a></li>
+                <li><a href="#coaching">{% t "Coaching" %}</a></li>
+                <li><a href="#perspectives">{% t "Our Users" %}</a></li>
+            </ul>
+            <div style="display:flex; align-items:center; gap:10px;">
+                {% include 'dashboard/components/_language_switcher.html' with language_switch_id='landing' %}
+                <a class="button button-nav" href="{% url 'login' %}">{% t "System Login" %} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
             </div>
-        </div>
-    </section>
+        </nav>
+    </header>
 
-    <!-- TEASER 1: LIVE ECOSYSTEM METRICS (SYSTEM AT A GLANCE) -->
-    <div class="relative z-20 max-w-[1200px] w-full mx-auto -mt-14 mb-4 px-6 lg:px-16 animate-fade-in-up" style="animation-delay: 0.2s;">
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(21,10,53,0.18)] p-8 flex flex-col md:flex-row justify-between items-center gap-8 divide-y md:divide-y-0 md:divide-x divide-slate-100">
-            <div class="text-center w-full md:w-1/4">
-                <div class="text-4xl font-extrabold tracking-tight text-rose-900 mb-1">180<span class="text-rose-500">+</span></div>
-                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Departments</div>
-            </div>
-            <div class="text-center w-full md:w-1/4 pt-6 md:pt-0">
-                <div class="text-4xl font-extrabold tracking-tight text-rose-900 mb-1">2,500<span class="text-rose-500">+</span></div>
-                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Personnel</div>
-            </div>
-            <div class="text-center w-full md:w-1/4 pt-6 md:pt-0">
-                <div class="text-4xl font-extrabold tracking-tight text-rose-900 mb-1">45K<span class="text-rose-500">+</span></div>
-                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Verified Appraisals</div>
-            </div>
-            <div class="text-center w-full md:w-1/4 pt-6 md:pt-0">
-                <div class="text-4xl font-extrabold tracking-tight text-rose-900 mb-1">87<span class="text-rose-500">%</span></div>
-                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Career Readiness</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- STORYTELLING & FEATURES SECTION -->
-    <section class="py-24 lg:py-28 px-6 lg:px-16 2xl:px-24 bg-white relative overflow-hidden">
-        <!-- Latar lembut: gradien lavender + grid halus -->
-        <div class="absolute inset-x-0 top-0 h-[640px] bg-gradient-to-b from-rose-50/70 to-transparent pointer-events-none"></div>
-        <div class="absolute inset-x-0 top-0 h-[640px] grid-pattern-light pointer-events-none"></div>
-
-        <div class="relative max-w-[1400px] w-full mx-auto text-center mb-16 flex flex-col items-center">
-            <div class="h-1 w-12 bg-rose-500 rounded-full mb-6"></div>
-            <h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 mb-6 slide-hidden-left">
-                Three Pillars of <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-700 to-rose-400">Excellence</span>
-            </h2>
-            <p class="text-slate-500 max-w-4xl mx-auto text-lg md:text-xl leading-relaxed slide-hidden-right">
-                Every officer has unique potential. We believe excellence is measured not merely by workload, but through a combination of technical proficiency, operational fluidity, and human empathy.
-            </p>
-        </div>
-
-        <div class="relative max-w-[1400px] w-full mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 xl:gap-12">
-
-            <!-- KAD 1: Service Delivery -->
-            <div class="pillar-card reveal-up group relative h-full bg-white border border-slate-200 hover:border-rose-300 rounded-2xl p-8 lg:p-10 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(21,10,53,0.12)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-16px_rgba(21,10,53,0.28)] flex flex-col text-left overflow-hidden" style="transition-delay: 0s;">
-                <!-- Bar aksen atas (melebar bila hover) -->
-                <div class="absolute top-0 left-0 h-1 w-16 bg-gradient-to-r from-rose-600 to-rose-400 rounded-br-full transition-all duration-500 group-hover:w-full group-hover:rounded-none"></div>
-                <!-- Nombor tiang -->
-                <span class="absolute top-6 right-8 text-6xl font-extrabold tracking-tighter text-rose-50 group-hover:text-rose-100 transition-colors duration-300 select-none" aria-hidden="true">01</span>
-
-                <h3 class="relative pr-20 text-xl lg:text-2xl font-bold tracking-tight text-slate-900 mb-3">Service Delivery</h3>
-                <p class="relative text-slate-500 text-[15px] leading-relaxed">
-                    Digitally record every procedure and surgical log. We monitor your skill progression from the learning phase right up to mastery level.
-                </p>
-            </div>
-
-            <!-- KAD 2: Operational Efficiency -->
-            <div class="pillar-card reveal-up group relative h-full bg-white border border-slate-200 hover:border-rose-300 rounded-2xl p-8 lg:p-10 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(21,10,53,0.12)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-16px_rgba(21,10,53,0.28)] flex flex-col text-left overflow-hidden" style="transition-delay: 0.12s;">
-                <!-- Bar aksen atas (melebar bila hover) -->
-                <div class="absolute top-0 left-0 h-1 w-16 bg-gradient-to-r from-rose-600 to-rose-400 rounded-br-full transition-all duration-500 group-hover:w-full group-hover:rounded-none"></div>
-                <!-- Nombor tiang -->
-                <span class="absolute top-6 right-8 text-6xl font-extrabold tracking-tighter text-rose-50 group-hover:text-rose-100 transition-colors duration-300 select-none" aria-hidden="true">02</span>
-
-                <h3 class="relative pr-20 text-xl lg:text-2xl font-bold tracking-tight text-slate-900 mb-3">Operational Efficiency</h3>
-                <p class="relative text-slate-500 text-[15px] leading-relaxed">
-                    Track daily productivity, adaptation to new technologies, and innovative contributions. Every system improvement idea you propose is now recorded and valued.
-                </p>
-            </div>
-
-            <!-- KAD 3: Interpersonal Strength -->
-            <div class="pillar-card reveal-up group relative h-full bg-white border border-slate-200 hover:border-rose-300 rounded-2xl p-8 lg:p-10 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(21,10,53,0.12)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-16px_rgba(21,10,53,0.28)] flex flex-col text-left overflow-hidden" style="transition-delay: 0.24s;">
-                <!-- Bar aksen atas (melebar bila hover) -->
-                <div class="absolute top-0 left-0 h-1 w-16 bg-gradient-to-r from-rose-600 to-rose-400 rounded-br-full transition-all duration-500 group-hover:w-full group-hover:rounded-none"></div>
-                <!-- Nombor tiang -->
-                <span class="absolute top-6 right-8 text-6xl font-extrabold tracking-tighter text-rose-50 group-hover:text-rose-100 transition-colors duration-300 select-none" aria-hidden="true">03</span>
-
-                <h3 class="relative pr-20 text-xl lg:text-2xl font-bold tracking-tight text-slate-900 mb-3">Interpersonal Strength</h3>
-                <p class="relative text-slate-500 text-[15px] leading-relaxed">
-                    Great individuals are exceptional listeners. MyPrestasi maps your Emotional Intelligence (EI), teamwork, and patient experience feedback to build a holistic personality profile.
-                </p>
-            </div>
-
-        </div>
-
-        <!-- TEASER 2: FAST-TRACK CAREER TRAJECTORY (PRI) -->
-        <div id="pri-teaser" class="max-w-[1400px] w-full mx-auto mt-20 bg-slate-50 border border-slate-200 rounded-3xl p-8 md:p-12 relative overflow-hidden flex flex-col lg:flex-row items-center gap-10 lg:gap-12">
-            <!-- Text Content -->
-            <div class="flex-1 text-center lg:text-left z-10 slide-hidden-left">
-                <span class="inline-block px-4 py-1.5 rounded-full bg-white text-rose-700 text-xs font-semibold tracking-wider uppercase mb-5 ring-1 ring-rose-200">
-                    Promotion Readiness Index (PRI)
-                </span>
-                <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 mb-4 leading-tight">
-                    Unlock Your <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-700 to-rose-400">Fast-Track</span> Promotion.
-                </h2>
-                <p class="text-slate-500 text-base leading-relaxed mb-6 max-w-xl mx-auto lg:mx-0">
-                    Leave manual appraisals behind. Our intelligent PRI algorithm automatically maps your service delivery, operational and interpersonal data into a unified promotion readiness score. Prove your capability for expedited career progression.
-                </p>
-                <ul class="pri-weights text-left max-w-md mx-auto lg:mx-0 border-t border-slate-200">
-                    <li class="py-3 border-b border-slate-200">
-                        <div class="flex items-baseline gap-3 mb-2">
-                            <span class="w-12 shrink-0 text-xl font-extrabold tracking-tight text-rose-700">40%</span>
-                            <span class="text-slate-700 text-sm font-semibold">Clinical Mastery</span>
-                        </div>
-                        <div class="ml-[3.75rem] h-1.5 bg-slate-200/70 rounded-full overflow-hidden flex">
-                            <div class="pri-bar h-full bg-gradient-to-r from-rose-600 to-rose-400" style="--w: 40%;"></div>
-                        </div>
-                    </li>
-                    <li class="py-3 border-b border-slate-200">
-                        <div class="flex items-baseline gap-3 mb-2">
-                            <span class="w-12 shrink-0 text-xl font-extrabold tracking-tight text-rose-700">30%</span>
-                            <span class="text-slate-700 text-sm font-semibold">Operational Efficiency</span>
-                        </div>
-                        <div class="ml-[3.75rem] h-1.5 bg-slate-200/70 rounded-full overflow-hidden flex">
-                            <div class="pri-bar h-full bg-gradient-to-r from-rose-600 to-rose-400" style="--w: 30%;"></div>
-                        </div>
-                    </li>
-                    <li class="py-3 border-b border-slate-200">
-                        <div class="flex items-baseline gap-3 mb-2">
-                            <span class="w-12 shrink-0 text-xl font-extrabold tracking-tight text-rose-700">20%</span>
-                            <span class="text-slate-700 text-sm font-semibold">Interpersonal Excellence &amp; 10% CPD</span>
-                        </div>
-                        <div class="ml-[3.75rem] h-1.5 bg-slate-200/70 rounded-full overflow-hidden flex">
-                            <div class="pri-bar h-full bg-gradient-to-r from-rose-600 to-rose-400" style="--w: 20%;"></div>
-                            <div class="pri-bar h-full bg-rose-300" style="--w: 10%; transition-delay: 0.9s;"></div>
-                        </div>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- UI Mockup Teaser -->
-            <div class="flex-1 w-full flex justify-center relative z-10 slide-hidden-right">
-                <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(21,10,53,0.18)] w-full max-w-sm transform transition-transform hover:-translate-y-1">
-                    <div class="flex justify-between items-start mb-5">
-                        <div>
-                            <h4 class="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-1">Current PRI Score</h4>
-                            <div class="text-4xl font-extrabold tracking-tight text-rose-900"><span data-count-to="88">88</span><span class="text-xl text-rose-400">%</span></div>
-                        </div>
-                        <span class="px-3 py-1 bg-green-50 text-green-700 border border-green-200 rounded-full text-xs font-bold uppercase tracking-wide">
-                            Target Met
-                        </span>
-                    </div>
-
-                    <div class="w-full bg-slate-100 rounded-full h-2.5 mb-5 overflow-hidden">
-                        <div class="pri-bar pri-score-bar bg-gradient-to-r from-rose-400 to-rose-700 h-2.5 rounded-full relative overflow-hidden" style="--w: 88%;">
-                            <div class="pri-shimmer absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent"></div>
-                        </div>
-                    </div>
-
-                    <div class="bg-rose-50 border border-rose-200 border-l-4 border-l-rose-600 rounded-lg p-4 relative overflow-hidden">
-                        <div class="absolute top-0 right-0 w-24 h-24 bg-white/60 rounded-full -translate-y-1/2 translate-x-1/3"></div>
-                        <h5 class="text-rose-900 font-bold text-base mb-1 relative z-10">Tier 1: Fast-Track</h5>
-                        <p class="text-rose-700 text-sm font-semibold relative z-10">Eligible for expedited promotion.</p>
+    <main id="main-content" tabindex="-1">
+        <section class="hero" aria-labelledby="hero-title" data-reveal>
+            <img class="hero-image" src="{% static 'images/login-bg.jpg' %}" alt="">
+            <div class="shell hero-inner">
+                <div class="hero-copy">
+                    <p class="eyebrow">{% t "Healthcare performance intelligence" %}</p>
+                    <h1 id="hero-title">{% t "Beyond Evaluation." %}<br><span>{% t "Your Career Trajectory." %}</span></h1>
+                    <p>{% t "Connect everyday performance records with meaningful insights and coaching that support your professional development." %}</p>
+                    <div class="hero-actions">
+                        <a class="button button-light" href="#understanding">{% t "Explore MyPrestasi" %} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+                        <a class="button button-outline" href="{% url 'login' %}">{% t "System Login" %}</a>
                     </div>
                 </div>
             </div>
+        </section>
 
-            <!-- Background Glow -->
-            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[640px] bg-rose-100/40 rounded-full filter blur-[100px] pointer-events-none"></div>
-        </div>
+        <section class="section shell story-split" id="understanding">
+            <header class="section-heading" data-reveal>
+                <p class="eyebrow">Understanding MyPrestasi</p>
+                <h2>More Than a Performance Evaluation System.</h2>
+                <p class="section-intro">MyPrestasi brings clinical performance, operational contributions and interpersonal competencies together to support continuous professional development.</p>
+            </header>
+            <ol class="progression progression-three" data-reveal>
+                <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h3"/></svg></span><h3>Performance</h3><p>Understand your progress.</p></li>
+                <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18M8 16v-4m5 4V7m5 9v-7"/></svg></span><h3>Insights</h3><p>Identify opportunities for growth.</p></li>
+                <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/></svg></span><h3>Development</h3><p>Support continuous improvement.</p></li>
+            </ol>
+        </section>
 
-        <!-- NEW AI DIAGNOSTIC FEATURE BANNER -->
-        <div class="max-w-[1400px] w-full mx-auto mt-16 bg-rose-900 rounded-3xl p-10 md:p-16 xl:p-20 relative overflow-hidden shadow-2xl shadow-rose-900/20">
-            <!-- Decorative Backgrounds -->
-            <div class="absolute inset-0 grid-pattern pointer-events-none"></div>
-            <div class="absolute -top-32 -right-32 w-[420px] h-[420px] bg-rose-600/25 rounded-full blur-[100px] pointer-events-none"></div>
-            <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-rose-700/40 rounded-full blur-[100px] pointer-events-none"></div>
-
-            <div class="relative z-10 flex flex-col md:flex-row items-center gap-8">
-                <div class="flex-1 text-left">
-                    <span class="inline-block px-4 py-1.5 rounded-full bg-white/10 ring-1 ring-white/15 text-rose-200 text-xs font-semibold tracking-[0.18em] uppercase mb-4">
-                        Integrated AI Engine
-                    </span>
-                    <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
-                        Smart Self-Coaching Analytics
-                    </h2>
-                    <p class="text-white/75 text-base md:text-lg leading-relaxed mb-6 max-w-2xl">
-                        Go beyond static metrics with our AI-driven performance intelligence. Identify operational lags, clinical deviations, and receive automated, personalized micro-learning modules designed to get your performance back on track.
-                    </p>
-                </div>
-
-                <!-- Floating Illustration/Badge -->
-                <div class="w-full md:w-auto shrink-0 flex justify-center">
-                    <div class="bg-white/10 backdrop-blur-md ring-1 ring-white/15 p-6 rounded-2xl shadow-lg shadow-black/20 flex items-center gap-6 transform hover:scale-105 transition-transform duration-300">
-                        <div class="w-16 h-16 rounded-xl bg-rose-600 ring-1 ring-white/15 text-white flex items-center justify-center shadow-lg">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                        </div>
-                        <div>
-                            <div class="text-white font-extrabold text-xl">Real-Time</div>
-                            <div class="text-rose-200 font-semibold text-sm uppercase tracking-wider">Performance Alerts</div>
-                        </div>
-                    </div>
+        <section class="section section-soft" id="pillars">
+            <div class="shell">
+            <header class="section-heading" data-reveal>
+                <h2>Three Pillars of Excellence.</h2>
+            </header>
+                <div class="three-grid" data-reveal>
+                    <article class="pillar-card clinical">
+                        <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h4l2-5 4 13 3-8h5"/><path d="M20 5.5a4.2 4.2 0 0 0-6 0L12 7l-2-1.5a4.2 4.2 0 0 0-6 0c-2 2-1.8 5 .3 7L12 21l7.7-8.5c2.1-2 2.3-5 .3-7Z"/></svg></span>
+                        <h3>Clinical Excellence</h3>
+                        <p>Capture care delivery, competency evidence and the quality of clinical records.</p>
+                        <a class="text-link" href="#pillar-clinical" data-framework-jump="pillar-clinical">Explore modules <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+                    </article>
+                    <article class="pillar-card interpersonal">
+                        <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9"/><circle cx="9" cy="7" r="4"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg></span>
+                        <h3>Interpersonal Excellence</h3>
+                        <p>See how patient experience, teamwork and professional relationships inform development.</p>
+                        <a class="text-link" href="#pillar-interpersonal" data-framework-jump="pillar-interpersonal">Explore modules <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+                    </article>
+                    <article class="pillar-card operational">
+                        <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 9 5-9 5-9-5 9-5Zm-9 10 9 5 9-5M3 17l9 5 9-5"/></svg></span>
+                        <h3>Operational</h3>
+                        <p>Review productivity patterns and follow contributions to service innovation.</p>
+                        <a class="text-link" href="#pillar-operational" data-framework-jump="pillar-operational">Explore modules <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+                    </article>
                 </div>
             </div>
-        </div>
+        </section>
 
-    </section>
+        <section class="section shell shell-wide" id="framework">
+            <header class="section-heading" data-reveal>
+                <p class="eyebrow">The MyPrestasi Framework</p>
+                <h2 tabindex="-1">3 Pillars. 10 Modules. One Integrated Framework.</h2>
+                <p class="section-intro">Explore how each module fits into the product framework. The diagram shows grouping and order. Its sectors do not represent scoring weights.</p>
+            </header>
+            <div class="framework-grid" data-framework>
+                <figure class="wheel-card" data-reveal>
+                    <svg class="framework-wheel" viewBox="0 0 500 500" aria-labelledby="wheel-title wheel-desc">
+                        <title id="wheel-title">MyPrestasi performance framework</title>
+                        <desc id="wheel-desc">Ten modules run clockwise from the top. Modules one to four align with Clinical Excellence, five to eight with Interpersonal Excellence, and nine to ten with Operational.</desc>
+                    <a href="#module-1" class="wheel-segment wheel-module clinical" style="--order:0" data-framework-select="module-1" data-pillar="clinical" tabindex="0" aria-label="1. Clinical Service Delivery">
+                        <path class="wheel-hit" d="M 250.00 11.00 A 239 239 0 0 1 390.48 56.64 L 332.29 136.74 A 140 140 0 0 0 250.00 110.00 Z"/>
+                        <g class="wheel-art" style="--sector-x:1.24px;--sector-y:-3.80px"><path class="sector-shape" d="M 250.00 11.00 A 239 239 0 0 1 390.48 56.64 L 332.29 136.74 A 140 140 0 0 0 250.00 110.00 Z"/><text class="wheel-name" x="309.3" y="65.5" aria-hidden="true"><tspan x="309.3" dy="0">Clinical</tspan><tspan x="309.3" dy="12">Service Delivery</tspan></text><text class="wheel-number" x="309.3" y="73.4" aria-hidden="true">01</text></g>
+                    </a>
+                    <a href="#module-2" class="wheel-segment wheel-module clinical" style="--order:1" data-framework-select="module-2" data-pillar="clinical" tabindex="0" aria-label="2. Knowledge &amp; Competency">
+                        <path class="wheel-hit" d="M 390.48 56.64 A 239 239 0 0 1 477.30 176.14 L 383.15 206.74 A 140 140 0 0 0 332.29 136.74 Z"/>
+                        <g class="wheel-art" style="--sector-x:3.24px;--sector-y:-2.35px"><path class="sector-shape" d="M 390.48 56.64 A 239 239 0 0 1 477.30 176.14 L 383.15 206.74 A 140 140 0 0 0 332.29 136.74 Z"/><text class="wheel-name" x="405.3" y="135.2" aria-hidden="true"><tspan x="405.3" dy="0">Knowledge &amp;</tspan><tspan x="405.3" dy="12">Competency</tspan></text><text class="wheel-number" x="405.3" y="143.1" aria-hidden="true">02</text></g>
+                    </a>
+                    <a href="#module-3" class="wheel-segment wheel-module clinical" style="--order:2" data-framework-select="module-3" data-pillar="clinical" tabindex="0" aria-label="3. Adherence to Policies &amp; Protocols">
+                        <path class="wheel-hit" d="M 477.30 176.14 A 239 239 0 0 1 477.30 323.86 L 383.15 293.26 A 140 140 0 0 0 383.15 206.74 Z"/>
+                        <g class="wheel-art" style="--sector-x:4.00px;--sector-y:-0.00px"><path class="sector-shape" d="M 477.30 176.14 A 239 239 0 0 1 477.30 323.86 L 383.15 293.26 A 140 140 0 0 0 383.15 206.74 Z"/><text class="wheel-name" x="442.0" y="242.4" aria-hidden="true"><tspan x="442.0" dy="0">Adherence</tspan><tspan x="442.0" dy="12">to Policies &amp;</tspan><tspan x="442.0" dy="12">Protocols</tspan></text><text class="wheel-number" x="442.0" y="256.0" aria-hidden="true">03</text></g>
+                    </a>
+                    <a href="#module-4" class="wheel-segment wheel-module clinical" style="--order:3" data-framework-select="module-4" data-pillar="clinical" tabindex="0" aria-label="4. Documentation">
+                        <path class="wheel-hit" d="M 477.30 323.86 A 239 239 0 0 1 390.48 443.36 L 332.29 363.26 A 140 140 0 0 0 383.15 293.26 Z"/>
+                        <g class="wheel-art" style="--sector-x:3.24px;--sector-y:2.35px"><path class="sector-shape" d="M 477.30 323.86 A 239 239 0 0 1 390.48 443.36 L 332.29 363.26 A 140 140 0 0 0 383.15 293.26 Z"/><text class="wheel-name" x="405.3" y="366.9" aria-hidden="true"><tspan x="405.3" dy="0">Documentation</tspan></text><text class="wheel-number" x="405.3" y="368.9" aria-hidden="true">04</text></g>
+                    </a>
+                    <a href="#module-5" class="wheel-segment wheel-module interpersonal" style="--order:4" data-framework-select="module-5" data-pillar="interpersonal" tabindex="0" aria-label="5. Patient Satisfaction">
+                        <path class="wheel-hit" d="M 390.48 443.36 A 239 239 0 0 1 250.00 489.00 L 250.00 390.00 A 140 140 0 0 0 332.29 363.26 Z"/>
+                        <g class="wheel-art" style="--sector-x:1.24px;--sector-y:3.80px"><path class="sector-shape" d="M 390.48 443.36 A 239 239 0 0 1 250.00 489.00 L 250.00 390.00 A 140 140 0 0 0 332.29 363.26 Z"/><text class="wheel-name" x="309.3" y="430.7" aria-hidden="true"><tspan x="309.3" dy="0">Patient</tspan><tspan x="309.3" dy="12">Satisfaction</tspan></text><text class="wheel-number" x="309.3" y="438.6" aria-hidden="true">05</text></g>
+                    </a>
+                    <a href="#module-6" class="wheel-segment wheel-module interpersonal" style="--order:5" data-framework-select="module-6" data-pillar="interpersonal" tabindex="0" aria-label="6. Psychometric">
+                        <path class="wheel-hit" d="M 250.00 489.00 A 239 239 0 0 1 109.52 443.36 L 167.71 363.26 A 140 140 0 0 0 250.00 390.00 Z"/>
+                        <g class="wheel-art" style="--sector-x:-1.24px;--sector-y:3.80px"><path class="sector-shape" d="M 250.00 489.00 A 239 239 0 0 1 109.52 443.36 L 167.71 363.26 A 140 140 0 0 0 250.00 390.00 Z"/><text class="wheel-name" x="190.7" y="436.6" aria-hidden="true"><tspan x="190.7" dy="0">Psychometric</tspan></text><text class="wheel-number" x="190.7" y="438.6" aria-hidden="true">06</text></g>
+                    </a>
+                    <a href="#module-7" class="wheel-segment wheel-module interpersonal" style="--order:6" data-framework-select="module-7" data-pillar="interpersonal" tabindex="0" aria-label="7. Teamwork &amp; Collaboration">
+                        <path class="wheel-hit" d="M 109.52 443.36 A 239 239 0 0 1 22.70 323.86 L 116.85 293.26 A 140 140 0 0 0 167.71 363.26 Z"/>
+                        <g class="wheel-art" style="--sector-x:-3.24px;--sector-y:2.35px"><path class="sector-shape" d="M 109.52 443.36 A 239 239 0 0 1 22.70 323.86 L 116.85 293.26 A 140 140 0 0 0 167.71 363.26 Z"/><text class="wheel-name" x="94.7" y="361.0" aria-hidden="true"><tspan x="94.7" dy="0">Teamwork &amp;</tspan><tspan x="94.7" dy="12">Collaboration</tspan></text><text class="wheel-number" x="94.7" y="368.9" aria-hidden="true">07</text></g>
+                    </a>
+                    <a href="#module-8" class="wheel-segment wheel-module interpersonal" style="--order:7" data-framework-select="module-8" data-pillar="interpersonal" tabindex="0" aria-label="8. Training &amp; Mentorship">
+                        <path class="wheel-hit" d="M 22.70 323.86 A 239 239 0 0 1 22.70 176.14 L 116.85 206.74 A 140 140 0 0 0 116.85 293.26 Z"/>
+                        <g class="wheel-art" style="--sector-x:-4.00px;--sector-y:0.00px"><path class="sector-shape" d="M 22.70 323.86 A 239 239 0 0 1 22.70 176.14 L 116.85 206.74 A 140 140 0 0 0 116.85 293.26 Z"/><text class="wheel-name" x="58.0" y="248.1" aria-hidden="true"><tspan x="58.0" dy="0">Training &amp;</tspan><tspan x="58.0" dy="12">Mentorship</tspan></text><text class="wheel-number" x="58.0" y="256.0" aria-hidden="true">08</text></g>
+                    </a>
+                    <a href="#module-9" class="wheel-segment wheel-module operational" style="--order:8" data-framework-select="module-9" data-pillar="operational" tabindex="0" aria-label="9. Productivity">
+                        <path class="wheel-hit" d="M 22.70 176.14 A 239 239 0 0 1 109.52 56.64 L 167.71 136.74 A 140 140 0 0 0 116.85 206.74 Z"/>
+                        <g class="wheel-art" style="--sector-x:-3.24px;--sector-y:-2.35px"><path class="sector-shape" d="M 22.70 176.14 A 239 239 0 0 1 109.52 56.64 L 167.71 136.74 A 140 140 0 0 0 116.85 206.74 Z"/><text class="wheel-name" x="94.7" y="141.1" aria-hidden="true"><tspan x="94.7" dy="0">Productivity</tspan></text><text class="wheel-number" x="94.7" y="143.1" aria-hidden="true">09</text></g>
+                    </a>
+                    <a href="#module-10" class="wheel-segment wheel-module operational" style="--order:9" data-framework-select="module-10" data-pillar="operational" tabindex="0" aria-label="10. Innovation">
+                        <path class="wheel-hit" d="M 109.52 56.64 A 239 239 0 0 1 250.00 11.00 L 250.00 110.00 A 140 140 0 0 0 167.71 136.74 Z"/>
+                        <g class="wheel-art" style="--sector-x:-1.24px;--sector-y:-3.80px"><path class="sector-shape" d="M 109.52 56.64 A 239 239 0 0 1 250.00 11.00 L 250.00 110.00 A 140 140 0 0 0 167.71 136.74 Z"/><text class="wheel-name" x="190.7" y="71.4" aria-hidden="true"><tspan x="190.7" dy="0">Innovation</tspan></text><text class="wheel-number" x="190.7" y="73.4" aria-hidden="true">10</text></g>
+                    </a>
+                    <a href="#pillar-clinical" class="wheel-segment wheel-pillar clinical" style="--order:10" data-framework-select="pillar-clinical" data-pillar="clinical" tabindex="0" aria-label="Clinical Excellence">
+                        <path class="sector-shape" d="M 250.00 110.00 A 140 140 0 0 1 332.29 363.26 L 250 250 Z"/>
+                        <text x="331.8" y="220.4" aria-hidden="true">Clinical<tspan x="331.8" dy="20">Excellence</tspan></text>
+                    </a>
+                    <a href="#pillar-interpersonal" class="wheel-segment wheel-pillar interpersonal" style="--order:11" data-framework-select="pillar-interpersonal" data-pillar="interpersonal" tabindex="0" aria-label="Interpersonal Excellence">
+                        <path class="sector-shape" d="M 332.29 363.26 A 140 140 0 0 1 116.85 206.74 L 250 250 Z"/>
+                        <text x="199.5" y="316.6" aria-hidden="true">Interpersonal<tspan x="199.5" dy="20">Excellence</tspan></text>
+                    </a>
+                    <a href="#pillar-operational" class="wheel-segment wheel-pillar operational" style="--order:12" data-framework-select="pillar-operational" data-pillar="operational" tabindex="0" aria-label="Operational">
+                        <path class="sector-shape" d="M 116.85 206.74 A 140 140 0 0 1 250.00 110.00 L 250 250 Z"/>
+                        <text x="199.5" y="185.4" aria-hidden="true">Operational</text>
+                    </a>
+                    </svg>
+                    <figcaption>Explore a sector or open the module directory below.</figcaption>
+                </figure>
+                <div class="framework-content">
+                    <div class="framework-selection" data-framework-preview hidden>
+                        <div class="framework-preview-stack" data-framework-stack>
+                            <article class="framework-preview-card" data-framework-overview>
+                                <span class="icon-tile" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l7 5M12 12l-7 5"/></svg></span>
+                                <h3>Explore the framework</h3>
+                                <p>Choose a pillar or module to see the records and insights it brings together.</p>
+                            </article>
+                        </div>
+                        <button class="text-link" type="button" data-framework-reset>View framework overview</button>
+                        <p class="visually-hidden" role="status" data-framework-status></p>
+                    </div>
+                </div>
+                <details class="module-directory" data-module-directory open>
+                    <summary>View all 10 modules</summary>
+                    <div class="module-list">
+                    <section class="module-group clinical" id="pillar-clinical" data-framework-item data-pillar="clinical">
+                        <h3><a href="#pillar-clinical" data-framework-select="pillar-clinical" data-pillar="clinical">Clinical Excellence</a></h3>
+                        <p class="module-summary">Capture care delivery, competency evidence and the quality of clinical records.</p>
+                        <ol start="1">
+                            <li id="module-1" data-framework-item data-pillar="clinical"><a href="#module-1" data-framework-select="module-1" data-pillar="clinical">Clinical Service Delivery</a><span class="module-summary">Clinical procedure records and outcome indicators, including HbA1c where applicable.</span></li>
+                            <li id="module-2" data-framework-item data-pillar="clinical"><a href="#module-2" data-framework-select="module-2" data-pillar="clinical">Knowledge &amp; Competency</a><span class="module-summary">CPD evidence, professional learning and competency coverage.</span></li>
+                            <li id="module-3" data-framework-item data-pillar="clinical"><a href="#module-3" data-framework-select="module-3" data-pillar="clinical">Adherence to Policies &amp; Protocols</a><span class="module-summary">Policy declarations and recorded protocol responses.</span></li>
+                            <li id="module-4" data-framework-item data-pillar="clinical"><a href="#module-4" data-framework-select="module-4" data-pillar="clinical">Documentation</a><span class="module-summary">Completion and timeliness of clinical documentation.</span></li>
+                        </ol>
+                    </section>
+                    <section class="module-group interpersonal" id="pillar-interpersonal" data-framework-item data-pillar="interpersonal">
+                        <h3><a href="#pillar-interpersonal" data-framework-select="pillar-interpersonal" data-pillar="interpersonal">Interpersonal Excellence</a></h3>
+                        <p class="module-summary">See how patient experience, teamwork and professional relationships inform development.</p>
+                        <ol start="5">
+                            <li id="module-5" data-framework-item data-pillar="interpersonal"><a href="#module-5" data-framework-select="module-5" data-pillar="interpersonal">Patient Satisfaction</a><span class="module-summary">Patient experience feedback captured through MyPSQ.</span></li>
+                            <li id="module-6" data-framework-item data-pillar="interpersonal"><a href="#module-6" data-framework-select="module-6" data-pillar="interpersonal">Psychometric</a><span class="module-summary">The framework names this module Psychometric. Emotional-intelligence reflections exist in the portal, while a dedicated psychometric assessment is unverified.</span></li>
+                            <li id="module-7" data-framework-item data-pillar="interpersonal"><a href="#module-7" data-framework-select="module-7" data-pillar="interpersonal">Teamwork &amp; Collaboration</a><span class="module-summary">Peer recognition and contributions to teamwork.</span></li>
+                            <li id="module-8" data-framework-item data-pillar="interpersonal"><a href="#module-8" data-framework-select="module-8" data-pillar="interpersonal">Training &amp; Mentorship</a><span class="module-summary">Recorded mentoring sessions and training activity.</span></li>
+                        </ol>
+                    </section>
+                    <section class="module-group operational" id="pillar-operational" data-framework-item data-pillar="operational">
+                        <h3><a href="#pillar-operational" data-framework-select="pillar-operational" data-pillar="operational">Operational</a></h3>
+                        <p class="module-summary">Review productivity patterns and follow contributions to service innovation.</p>
+                        <ol start="9">
+                            <li id="module-9" data-framework-item data-pillar="operational"><a href="#module-9" data-framework-select="module-9" data-pillar="operational">Productivity</a><span class="module-summary">Recorded output and trends over time.</span></li>
+                            <li id="module-10" data-framework-item data-pillar="operational"><a href="#module-10" data-framework-select="module-10" data-pillar="operational">Innovation</a><span class="module-summary">Project records, milestones and verification.</span></li>
+                        </ol>
+                    </section>
+                    </div>
+                </details>
+            </div>
+        </section>
 
-    <!-- FOOTER -->
-    <footer class="border-t border-slate-200 bg-white px-6 py-5 text-center">
-        <p class="text-xs sm:text-sm font-semibold text-slate-500 mb-1">Copyright &copy; 2026 MyPrestasiKKM | Health Performance Unit | Ministry of Health Malaysia</p>
-        <p class="text-xs font-medium text-slate-400">Built to empower the nation's healthcare heroes.</p>
+        <section class="section section-soft" id="performance-journey">
+            <div class="shell">
+            <header class="section-heading" data-reveal>
+                <p class="eyebrow">Your Performance Journey</p>
+                <h2>From Daily Activities to Meaningful Insights.</h2>
+            </header>
+                <ol class="progression progression-four" data-reveal>
+                    <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h3"/></svg></span><h3>Record</h3><p>Capture professional activities and contributions.</p></li>
+                    <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 9 5-9 5-9-5 9-5Zm-9 10 9 5 9-5M3 17l9 5 9-5"/></svg></span><h3>Integrate</h3><p>Organise performance records across multiple domains.</p></li>
+                    <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18M8 16v-4m5 4V7m5 9v-7"/></svg></span><h3>Analyse</h3><p>Understand performance trends and meaningful insights.</p></li>
+                    <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/></svg></span><h3>Improve</h3><p>Identify opportunities for continuous development.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="section section-dark" id="analytics">
+            <div class="shell shell-wide">
+            <header class="section-heading" data-reveal>
+                <p class="eyebrow">Data-Driven Performance Insights</p>
+                <h2>Understand the Story Behind Your Performance.</h2>
+                <p class="section-intro">Review recorded performance from several perspectives, from emerging changes to longer-term development trends.</p>
+            </header>
+                <div class="analytics-grid" data-reveal>
+                    <figure class="analytics-card">
+                        <h3>CUSUM Analysis</h3>
+                        <p>Spot sustained changes in a sequence of recorded outcomes so an emerging pattern can be reviewed.</p>
+                        <svg class="mini-chart" viewBox="0 0 240 86" role="img" aria-label="Illustration of cumulative change across a sequence of observations"><path class="chart-grid" d="M8 20H232M8 47H232M8 74H232"/><path class="chart-guide" d="M8 33H232"/><path class="chart-line draw-line" pathLength="1" d="M8 70L36 73 65 66 93 68 121 53 147 55 172 39 197 41 232 18"/><circle class="chart-dot" cx="172" cy="39" r="4"/></svg>
+                        <figcaption>Illustrative visualisation</figcaption>
+                    </figure>
+                    <figure class="analytics-card">
+                        <h3>EWMA Monitoring</h3>
+                        <p>Smooth short-term fluctuations to make underlying productivity trends easier to interpret.</p>
+                        <svg class="mini-chart" viewBox="0 0 240 86" role="img" aria-label="Illustration of a smoothed productivity trend"><path class="chart-grid" d="M8 20H232M8 47H232M8 74H232"/><path class="chart-guide" d="M8 65L44 54 75 67 105 31 140 43 175 26 200 42 232 19"/><path class="chart-line draw-line" pathLength="1" d="M8 65C47 63 65 62 95 53S136 42 167 36 207 32 232 25"/></svg>
+                        <figcaption>Illustrative visualisation</figcaption>
+                    </figure>
+                    <figure class="analytics-card">
+                        <h3>Clinical Outcome Analytics</h3>
+                        <p>Review available outcome indicators, such as HbA1c, alongside clinical service records.</p>
+                        <svg class="mini-chart" viewBox="0 0 240 86" role="img" aria-label="Illustration of changes across four clinical outcome observations"><path class="chart-grid" d="M8 20H232M8 47H232M8 74H232"/><rect class="chart-bar" x="21" y="45" width="27" height="29" rx="4"/><rect class="chart-bar" x="76" y="32" width="27" height="42" rx="4"/><rect class="chart-bar" x="131" y="39" width="27" height="35" rx="4"/><rect class="chart-bar" x="186" y="19" width="27" height="55" rx="4"/></svg>
+                        <figcaption>Illustrative visualisation</figcaption>
+                    </figure>
+                    <figure class="analytics-card">
+                        <h3>Performance Readiness</h3>
+                        <p>The Promotion Readiness Index (PRI) summarises available performance evidence for review.</p>
+                        <svg class="mini-chart" viewBox="0 0 240 86" role="img" aria-label="Illustration of performance evidence across three indicators"><path class="chart-grid" d="M8 20H232M8 47H232M8 74H232"/><path class="chart-track" d="M15 21H225M15 45H225M15 69H225"/><path class="chart-meter draw-line" pathLength="1" d="M15 21H176"/><path class="chart-meter draw-line" pathLength="1" d="M15 45H139"/><path class="chart-meter draw-line" pathLength="1" d="M15 69H201"/></svg>
+                        <figcaption>Illustrative visualisation</figcaption>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <section class="section shell story-split coaching-split" id="coaching" data-switcher>
+            <header class="section-heading" data-reveal>
+                <p class="eyebrow">Personalised Performance Development</p>
+                <h2>Intelligent Coaching. Meaningful Improvement.</h2>
+                <p class="section-intro">MyPrestasi uses recorded patterns, statistical insights and preset rules to support development conversations.</p>
+            </header>
+            <div class="demo-panel" data-reveal>
+                <p class="demo-label">Coaching preview · Synthetic scenarios</p>
+            <div class="switch-controls" role="group" aria-label="Coaching scenarios" data-switch-controls hidden>
+                <button class="switch-button" type="button" data-switch="clinical" aria-controls="preview-clinical" aria-pressed="false">Clinical performance</button>
+                <button class="switch-button" type="button" data-switch="operational" aria-controls="preview-operational" aria-pressed="false">Operational performance</button>
+                <button class="switch-button" type="button" data-switch="interpersonal" aria-controls="preview-interpersonal" aria-pressed="false">Interpersonal development</button>
+                <button class="switch-button" type="button" data-switch="cpd" aria-controls="preview-cpd" aria-pressed="false">CPD</button>
+            </div>
+                <div class="scenario-list">
+                    <article class="scenario" id="preview-clinical" data-switch-panel="clinical">
+                        <h3>Clinical performance</h3>
+                        <dl class="scenario-steps">
+                            <div><dt>Performance pattern</dt><dd>Documentation completion varies across recent records.</dd></div>
+                            <div><dt>Development insight</dt><dd>Review where the pattern first emerged.</dd></div>
+                            <div><dt>Suggested action</dt><dd>Discuss a consistent documentation routine with your supervisor.</dd></div>
+                        </dl>
+                    </article>
+                    <article class="scenario" id="preview-operational" data-switch-panel="operational">
+                        <h3>Operational performance</h3>
+                        <dl class="scenario-steps">
+                            <div><dt>Performance pattern</dt><dd>Productivity varies from one review period to the next.</dd></div>
+                            <div><dt>Development insight</dt><dd>A rolling trend can help separate short-term variation from a persistent pattern.</dd></div>
+                            <div><dt>Suggested action</dt><dd>Review workload and record completeness before deciding what to change.</dd></div>
+                        </dl>
+                    </article>
+                    <article class="scenario" id="preview-interpersonal" data-switch-panel="interpersonal">
+                        <h3>Interpersonal development</h3>
+                        <dl class="scenario-steps">
+                            <div><dt>Performance pattern</dt><dd>Patient feedback contains a recurring theme about communication.</dd></div>
+                            <div><dt>Development insight</dt><dd>Use the pattern as a starting point for reflection.</dd></div>
+                            <div><dt>Suggested action</dt><dd>Discuss one communication practice to focus on and review future feedback.</dd></div>
+                        </dl>
+                    </article>
+                    <article class="scenario" id="preview-cpd" data-switch-panel="cpd">
+                        <h3>CPD</h3>
+                        <dl class="scenario-steps">
+                            <div><dt>Performance pattern</dt><dd>Recorded learning covers some competency areas more often than others.</dd></div>
+                            <div><dt>Development insight</dt><dd>Review the balance of recorded activities across relevant domains.</dd></div>
+                            <div><dt>Suggested action</dt><dd>Discuss a learning activity that addresses a development priority.</dd></div>
+                        </dl>
+                    </article>
+                </div>
+                <p class="small-note">These examples are for professional development. They do not replace clinical judgement, human supervision or formal appraisal.</p>
+            </div>
+        </section>
+
+        <section class="section section-soft" id="continuous-improvement">
+            <div class="shell shell-wide">
+            <header class="section-heading" data-reveal>
+                <p class="eyebrow">The Continuous Improvement Framework</p>
+                <h2>Measure. Learn. Improve. Repeat.</h2>
+            </header>
+                <div class="improvement-grid">
+                    <figure class="cycle-card" data-reveal>
+                        <svg class="cycle-diagram" viewBox="0 0 500 410" aria-labelledby="cycle-title cycle-desc" role="img">
+                            <title id="cycle-title">Continuous improvement cycle</title>
+                            <desc id="cycle-desc">Measure, analyse, coach, act and improve, then repeat. MyPrestasi sits at the centre.</desc>
+                            <circle class="cycle-route" cx="250" cy="207" r="147"/>
+                            <circle class="cycle-core" cx="250" cy="207" r="75"/>
+                            <g transform="translate(230 170) scale(1.65)" class="cycle-symbol"><path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/></g>
+                            <text class="cycle-brand" x="250" y="243">MyPrestasi</text>
+                            <g class="cycle-node cycle-start" style="--order:0" transform="translate(250 61)">
+                                <circle r="38"/>
+                                <g transform="translate(-12 -19)" class="cycle-symbol"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h3"/></g>
+                                <text y="20">Measure</text>
+                            </g>
+                            <g class="cycle-node" style="--order:1" transform="translate(390 163)">
+                                <circle r="38"/>
+                                <g transform="translate(-12 -19)" class="cycle-symbol"><path d="M3 3v18h18M8 16v-4m5 4V7m5 9v-7"/></g>
+                                <text y="20">Analyse</text>
+                            </g>
+                            <g class="cycle-node" style="--order:2" transform="translate(337 328)">
+                                <circle r="38"/>
+                                <g transform="translate(-12 -19)" class="cycle-symbol"><path d="M21 11a7 7 0 0 1-7 7H8l-5 3v-5a7 7 0 0 1 4-12h7a7 7 0 0 1 7 7Z"/><path d="M8 11h8"/></g>
+                                <text y="20">Coach</text>
+                            </g>
+                            <g class="cycle-node" style="--order:3" transform="translate(163 328)">
+                                <circle r="38"/>
+                                <g transform="translate(-12 -19)" class="cycle-symbol"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 10v4m-2-2h4"/></g>
+                                <text y="20">Act</text>
+                            </g>
+                            <g class="cycle-node" style="--order:4" transform="translate(110 163)">
+                                <circle r="38"/>
+                                <g transform="translate(-12 -19)" class="cycle-symbol"><path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/></g>
+                                <text y="20">Improve</text>
+                            </g>
+                            <path class="cycle-arrow" d="m185 76 18-8-4 17"/>
+                            <text class="cycle-repeat" x="159" y="67">Repeat</text>
+                        </svg>
+                        <figcaption>Review progress, then start the next cycle.</figcaption>
+                    </figure>
+                    <ol class="journey-list" data-reveal>
+                        <li><span class="journey-number" aria-hidden="true">1</span><div><h3>Record daily activities</h3><p>Capture professional activities and contributions.</p></div></li>
+                        <li><span class="journey-number" aria-hidden="true">2</span><div><h3>Discover patterns</h3><p>Identify strengths and development opportunities.</p></div></li>
+                        <li><span class="journey-number" aria-hidden="true">3</span><div><h3>Review coaching insights</h3><p>Consider guidance relevant to the recorded pattern.</p></div></li>
+                        <li><span class="journey-number" aria-hidden="true">4</span><div><h3>Take meaningful action</h3><p>Choose a practical change with appropriate support.</p></div></li>
+                        <li><span class="journey-number" aria-hidden="true">5</span><div><h3>Review subsequent progress</h3><p>Reflect on what changed and focus the next review.</p></div></li>
+                    </ol>
+                </div>
+                <figure class="trend-card" data-reveal>
+                    <h3>Small improvements. Meaningful progress.</h3>
+                    <svg class="trend-chart" viewBox="0 0 640 210" role="img" aria-label="Illustrative performance trend that fluctuates before rising. Four markers show an opportunity, coaching insight, action and review.">
+                        <path class="chart-grid" d="M18 25H620M18 71H620M18 117H620M18 163H620"/>
+                        <path class="trend-area" d="M18 147L66 123 114 154 163 133 217 164 267 124 312 94 356 106 401 67 455 83 507 46 557 61 620 22V181H18Z"/>
+                        <path class="chart-line draw-line" pathLength="1" d="M18 147L66 123 114 154 163 133 217 164 267 124 312 94 356 106 401 67 455 83 507 46 557 61 620 22"/>
+                        <circle class="trend-marker" cx="217" cy="164" r="12"/><text class="trend-marker-text" x="217" y="168">A</text>
+                        <circle class="trend-marker" cx="312" cy="94" r="12"/><text class="trend-marker-text" x="312" y="98">B</text>
+                        <circle class="trend-marker" cx="401" cy="67" r="12"/><text class="trend-marker-text" x="401" y="71">C</text>
+                        <circle class="trend-marker" cx="507" cy="46" r="12"/><text class="trend-marker-text" x="507" y="50">D</text>
+                    </svg>
+                    <div class="trend-axis" aria-hidden="true"><span>Initial records</span><span>Ongoing development</span></div>
+                    <ul class="trend-legend"><li><b>A</b> Development opportunity</li><li><b>B</b> Coaching insight</li><li><b>C</b> Improvement action</li><li><b>D</b> Progress review</li></ul>
+                    <figcaption>Illustrative scenario. Progress may fluctuate and depends on individual actions, support and working conditions.</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section class="section shell perspective-layout" id="perspectives" data-switcher>
+            <header class="section-heading" data-reveal>
+                <h2>One Platform. Connected Perspectives.</h2>
+            </header>
+            <div class="switch-controls" role="group" aria-label="Explore user roles" data-switch-controls hidden>
+                <button class="switch-button" type="button" data-switch="staff" aria-controls="role-staff" aria-pressed="false">Healthcare Personnel</button>
+                <button class="switch-button" type="button" data-switch="hod" aria-controls="role-hod" aria-pressed="false">Head of Department</button>
+                <button class="switch-button" type="button" data-switch="hpu" aria-controls="role-hpu" aria-pressed="false">HPU Administration</button>
+            </div>
+            <div class="role-list" data-reveal>
+                <article class="role-card" id="role-staff" data-switch-panel="staff"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h4l2-5 4 13 3-8h5"/><path d="M20 5.5a4.2 4.2 0 0 0-6 0L12 7l-2-1.5a4.2 4.2 0 0 0-6 0c-2 2-1.8 5 .3 7L12 21l7.7-8.5c2.1-2 2.3-5 .3-7Z"/></svg></span><div><h3>Healthcare Personnel</h3><p>Record activities, review competencies, monitor CPD and track individual progress.</p></div></article>
+                <article class="role-card" id="role-hod" data-switch-panel="hod"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18M8 16v-4m5 4V7m5 9v-7"/></svg></span><div><h3>Head of Department</h3><p>Monitor staff performance, review departmental trends and identify areas for improvement within the assigned scope.</p></div></article>
+                <article class="role-card" id="role-hpu" data-switch-panel="hpu"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9"/><circle cx="9" cy="7" r="4"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><div><h3>HPU Administration</h3><p>Manage users, role assignments, personnel placement and organisational access scopes.</p></div></article>
+            </div>
+        </section>
+
+        <section class="final-cta section-dark" aria-labelledby="final-title">
+            <div class="shell" data-reveal>
+                <h2 id="final-title">Your Performance. Your Potential. Your Growth.</h2>
+                <p>Measure with purpose. Learn from insights. Improve with confidence.</p>
+                <a class="button button-light" href="{% url 'login' %}">Log in to MyPrestasi <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell">Copyright &copy; 2026 MyPrestasiKKM | Health Performance Unit | Ministry of Health Malaysia</div>
     </footer>
-
-    <!-- SCRIPT ANIMASI SCROLL -->
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    // Jika elemen masuk ke dalam viewport (skrin)
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('slide-visible');
-                    }
-                });
-            }, { threshold: 0.15 }); // Animasi tercetus bila 15% elemen kelihatan
-
-            // Pantau semua elemen yang ada kelas ini
-            document.querySelectorAll('.slide-hidden-left, .slide-hidden-right').forEach((el) => {
-                observer.observe(el);
-            });
-
-            // Kad tiga tiang muncul dari bawah; buang kelewatan selepas animasi supaya hover kekal pantas
-            const revealObserver = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (!entry.isIntersecting) return;
-                    const el = entry.target;
-                    el.classList.add('is-visible');
-                    el.addEventListener('transitionend', () => { el.style.transitionDelay = '0s'; }, { once: true });
-                    revealObserver.unobserve(el);
-                });
-            }, { threshold: 0.15 });
-            document.querySelectorAll('.reveal-up').forEach((el) => revealObserver.observe(el));
-
-            // Seksyen PRI: bar mengisi dan skor mengira naik bila masuk skrin
-            const priTeaser = document.getElementById('pri-teaser');
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (priTeaser && !reduceMotion) {
-                priTeaser.classList.add('pri-js');
-                const counter = priTeaser.querySelector('[data-count-to]');
-                const target = counter ? parseInt(counter.dataset.countTo, 10) : 0;
-                if (counter) counter.textContent = '0';
-
-                const priObserver = new IntersectionObserver((entries) => {
-                    if (!entries[0].isIntersecting) return;
-                    priObserver.disconnect();
-                    priTeaser.classList.add('is-filled');
-                    if (!counter) return;
-                    const duration = 1400;
-                    const start = performance.now();
-                    const tick = (now) => {
-                        const t = Math.min((now - start) / duration, 1);
-                        const eased = 1 - Math.pow(1 - t, 3);
-                        counter.textContent = Math.round(target * eased);
-                        if (t < 1) requestAnimationFrame(tick);
-                    };
-                    requestAnimationFrame(tick);
-                }, { threshold: 0.35 });
-                priObserver.observe(priTeaser);
-            }
-
-            // Zoom gambar latar hero, titik zoom mengikut kedudukan kursor
-            const heroBg = document.getElementById('hero-bg');
-            const hero = heroBg && heroBg.closest('section');
-            if (hero) {
-                hero.addEventListener('pointerenter', (e) => {
-                    if (e.pointerType === 'mouse') heroBg.classList.add('is-zoomed');
-                });
-                hero.addEventListener('pointermove', (e) => {
-                    if (e.pointerType !== 'mouse') return;
-                    const rect = hero.getBoundingClientRect();
-                    const x = ((e.clientX - rect.left) / rect.width) * 100;
-                    const y = ((e.clientY - rect.top) / rect.height) * 100;
-                    heroBg.style.transformOrigin = `${x}% ${y}%`;
-                });
-                hero.addEventListener('pointerleave', () => {
-                    heroBg.classList.remove('is-zoomed');
-                    heroBg.style.transformOrigin = '50% 50%';
-                });
-            }
-        });
-    </script>
+    {% include 'dashboard/components/_i18n_runtime.html' %}
 </body>
 </html>

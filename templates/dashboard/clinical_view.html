@@ -1,10 +1,10 @@
-{% load static %}
+{% load static i18n_extras %}
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Clinical Evaluation - MyPrestasi</title>
+    <title>{% t "Clinical Evaluation - MyPrestasi" %}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <!-- WARNA CARTA: KOD WARNA SAMA DENGAN STAFF (merah -> kuning -> hijau) -->
@@ -27,24 +27,24 @@
 
         <div class="content-card" style="border-radius: 16px; padding: 20px 24px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <span style="font-size: 15px; font-weight: 900; color: #150a35;">Clinical Excellence Workspace</span>
+                <span style="font-size: 15px; font-weight: 900; color: #150a35;">{% t "Clinical Excellence Workspace" %}</span>
             </div>
 
             <div class="hod-underline-tabs">
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Skills" class="hod-underline-tab {% if active_tab == 'Skills' %}active{% endif %}">
-                    <span>Clinical Delivery</span>
+                    <span>{% t "Clinical Delivery" %}</span>
                     {% with a=hod_module_alerts.clinical_delivery %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Documentation" class="hod-underline-tab {% if active_tab == 'Documentation' %}active{% endif %}">
-                    <span>Documentation</span>
+                    <span>{% t "Documentation" %}</span>
                     {% with a=hod_module_alerts.documentation %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Policies" class="hod-underline-tab {% if active_tab == 'Policies' %}active{% endif %}">
-                    <span>Adherence To Policies &amp; Protocols</span>
+                    <span>{% t "Adherence to Policies & Protocols" %}</span>
                     {% with a=hod_module_alerts.policies %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Knowledge" class="hod-underline-tab {% if active_tab == 'Knowledge' %}active{% endif %}">
-                    <span>Knowledge &amp; Competency</span>
+                    <span>{% t "Knowledge & Competency" %}</span>
                     {% with a=hod_module_alerts.cpd %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
             </div>
@@ -67,7 +67,7 @@
                         <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 12px; border-left: 4px solid #6d3ec4;">
                             <div style="font-size: 10.5px; color: #6d3ec4; font-weight: 800; text-transform: uppercase;">Evaluated Diabetic Cohort (6-Mo)</div>
                             <div style="font-size: 24px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ hba1c_cusum_data.numerator|default:0 }} / {{ hba1c_cusum_data.denominator|default:0 }} <span style="font-size: 12px; font-weight: 700; color: #6f628b;">Patients</span></div>
-                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{{ hba1c_cusum_data.pending_cohort|length }} dalam tempoh &lt;6 bln &bull; {{ hba1c_cusum_data.excluded_count|default:0 }} dikecualikan</div>
+                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{{ hba1c_cusum_data.pending_cohort|length }} {% t 'within a <6-month window' %} &bull; {{ hba1c_cusum_data.excluded_count|default:0 }} {% t 'are exempt' %}</div>
                         </div>
 
                         <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 12px; border-left: 4px solid #16a34a;">
@@ -86,8 +86,8 @@
                     <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
                         {{ chart_html|safe }}
                         <div style="background: #faf8ff; border: 1px dashed #d8c7f4; border-radius: 10px; padding: 11px 15px; margin-top: 12px; font-size: 11.5px; color: #150a35; line-height: 1.55;">
-                            <b style="color: #6d3ec4;">📌 Formula Rasmi KKM Indicator-1 ({{ hba1c_cusum_data.cohort_mode_label }}):</b>
-                            <code>(Pesakit dengan penurunan HbA1c &ge; 1% dalam 6 bulan / Jumlah pesakit diabetes layak) &times; 100</code>.
+                            <b style="color: #6d3ec4;">📌 {% t "Official KKM Indicator-1 Formula" %} ({{ hba1c_cusum_data.cohort_mode_label }}):</b>
+                            <code>{% t "(Patients with HbA1c reduction ≥ 1% within 6 months / Total eligible diabetic patients) × 100" %}</code>.
                             Apabila <b>&ge; 80% pesakit</b> berjaya menurunkan HbA1c &ge; 1% (atau mencapai &le; 7.0%), garis CUSUM kekal mendatar di paras <b>0.0 (In Control)</b>. Jika lengkung memanjat melepasi <b>2.25 (Watch)</b> atau <b>4.5 (Alert)</b>, sistem memberi isyarat awal kegagalan kawalan glisemik kohort.
                         </div>
 
@@ -123,7 +123,7 @@
                                     <tr style="background: #fffbeb;">
                                         <td style="font-weight: 800; color: #150a35;">{{ pnd.patient_ref }}</td>
                                         <td><b>{{ pnd.baseline_hba1c|floatformat:1 }}%</b> <span style="font-size: 10.5px; color: #64748b;">({{ pnd.baseline_date }})</span></td>
-                                        <td colspan="2" style="color: #b45309; font-weight: 600;">Menunggu bacaan susulan (Baki tetingkap 6 bulan: {{ pnd.days_remaining }} hari)</td>
+                                        <td colspan="2" style="color: #b45309; font-weight: 600;">{% t 'Awaiting follow-up reading (Remaining 6-month window:' 'Menunggu bacaan susulan (Baki tetingkap 6 bulan:' %} {{ pnd.days_remaining }} {% t 'days)' 'hari)' %}</td>
                                         <td><span style="background: #fef3c7; color: #b45309; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 800;">⏳ Pending 6-Mo</span></td>
                                     </tr>
                                     {% endfor %}
@@ -172,9 +172,9 @@
                             <h4 style="margin: 0 0 6px 0; color: #150a35; font-size: 14px; font-weight: 800;">HOD Clinical Coaching Feedback</h4>
                             <p style="margin: 0 0 12px 0; font-size: 11.5px; color: #6f628b; line-height: 1.45;">
                                 {% if clin_cusum_drift %}
-                                    ⚠️ Isyarat <b>CUSUM Drift</b> dikesan. Sila hantar maklum balas bimbingan klinikal segera kepada pegawai.
+                                    {% t "⚠️ Signal" "⚠️ Isyarat" %} <b>CUSUM Drift</b> {% t "detected. Please send clinical mentoring feedback to the officer immediately." "dikesan. Sila hantar maklum balas bimbingan klinikal segera kepada pegawai." %}
                                 {% else %}
-                                    Hantar ulasan audit kes atau pengiktirafan amalan klinikal terus kepada <b>{{ pilihan_doktor }}</b>.
+                                    {% t "Send case audit feedback or clinical practice recognition directly to" "Hantar ulasan audit kes atau pengiktirafan amalan klinikal terus kepada" %} <b>{{ pilihan_doktor }}</b>.
                                 {% endif %}
                             </p>
                             <form method="POST" style="margin: 0;">
@@ -183,7 +183,7 @@
                                 <input type="hidden" name="target_username" value="{{ pilihan_doktor_username }}">
                                 <input type="hidden" name="module_ref" value="Clinical Delivery (CUSUM)">
                                 <input type="hidden" name="severity" value="{% if clin_cusum_drift %}URGENT{% else %}INFO{% endif %}">
-                                <textarea name="message_text" class="custom-textarea" required style="background: white; height: 80px; margin-bottom: 10px;" placeholder="Tulis ulasan klinikal atau panduan rawatan untuk {{ pilihan_doktor }}..."></textarea>
+                                <textarea name="message_text" class="custom-textarea" required style="background: white; height: 80px; margin-bottom: 10px;" placeholder="{% t 'Write clinical feedback or treatment guidance for' 'Tulis ulasan klinikal atau panduan rawatan untuk' %} {{ pilihan_doktor }}..."></textarea>
                                 <button type="submit" class="btn-save" style="display: flex; align-items: center; justify-content: center; gap: 8px;">
                                     Send Clinical Feedback
                                 </button>
@@ -236,7 +236,7 @@
                             <input type="hidden" name="target_username" value="{{ pilihan_doktor_username }}">
                             <input type="hidden" name="module_ref" value="Clinical Documentation (SLA 4H)">
                             <input type="hidden" name="severity" value="WARNING">
-                            <input type="text" name="message_text" required value="Sila semak dan lengkapkan nota dokumentasi klinikal tertunggak dalam tempoh SLA 4 jam yang ditetapkan." style="flex: 1; min-width: 260px; padding: 10px 12px; border-radius: 8px; border: 1px solid #fcd34d; font-size: 12.5px; color: #150a35; background: white;">
+                            <input type="text" name="message_text" required value="{% t 'Please review and complete the outstanding clinical documentation notes within the stipulated 4-hour SLA.' 'Sila semak dan lengkapkan nota dokumentasi klinikal tertunggak dalam tempoh SLA 4 jam yang ditetapkan.' %}" style="flex: 1; min-width: 260px; padding: 10px 12px; border-radius: 8px; border: 1px solid #fcd34d; font-size: 12.5px; color: #150a35; background: white;">
                             <button type="submit" class="btn-reminder" style="background-color: #d97706; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;">
                                 🔔 Send SLA Reminder to Staff
                             </button>
@@ -279,7 +279,7 @@
                                 <input type="hidden" name="target_username" value="{{ pilihan_doktor_username }}">
                                 <input type="hidden" name="module_ref" value="Adherence To Policies (Spot Audit)">
                                 <input type="hidden" name="severity" value="URGENT">
-                                <input type="hidden" name="message_text" value="Arahan HOD: Sila lengkapkan semakan pematuhan CPG &amp; protokol klinikal bagi kes pesakit terkini anda.">
+                                <input type="hidden" name="message_text" value="{% t 'HOD Directive: please complete the CPG & clinical protocol compliance review for your latest patient cases.' 'Arahan HOD: Sila lengkapkan semakan pematuhan CPG & protokol klinikal bagi kes pesakit terkini anda.' %}">
                                 <button type="submit" style="background: #6d3ec4; color: white; border: none; padding: 9px 16px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;">
                                     ⚡ Trigger Spot Audit Notice
                                 </button>
@@ -367,16 +367,16 @@
                         <div>
                             <h3 style="color:#150a35; margin:0; font-size: 16px; font-weight: 900;">4. Knowledge &amp; Competency (myCPD 2.0 Verification &amp; Surveillance)</h3>
                             <p style="margin: 3px 0 0 0; color: #6f628b; font-size: 12px;">
-                                Mata Diluluskan: <b>{{ cpd_metrics.approved_pts }} / {{ cpd_metrics.target_pts }} mata</b> &bull; Menunggu Kelulusan: <b>{{ cpd_metrics.pending_pts }} mata ({{ cpd_metrics.pending_count }} tuntutan)</b>
+                                Mata Diluluskan: <b>{{ cpd_metrics.approved_pts }} / {{ cpd_metrics.target_pts }} {% t "points" %}</b> &bull; Menunggu Kelulusan: <b>{{ cpd_metrics.pending_pts }} {% t "points" %} ({{ cpd_metrics.pending_count }} {% t "claims" "tuntutan" %})</b>
                             </p>
                             <p style="margin: 4px 0 0 0; color: #6f628b; font-size: 12px;">
-                                Liputan Domain: <b>{{ cpd_metrics.covered_count }} / {{ cpd_metrics.core_total }}</b> ({{ cpd_metrics.coverage_pct|floatformat:1 }}% berwajaran) &bull;
-                                Skor Komposit: <b>{% if cpd_score is not None %}{{ cpd_score|floatformat:1 }}%{% else %}No Data{% endif %}</b>
+                                {% t "Domain Coverage:" "Liputan Domain:" %} <b>{{ cpd_metrics.covered_count }} / {{ cpd_metrics.core_total }}</b> ({{ cpd_metrics.coverage_pct|floatformat:1 }}% {% t "weighted" %}) &bull;
+                                {% t "Composite Score:" "Skor Komposit:" %} <b>{% if cpd_score is not None %}{{ cpd_score|floatformat:1 }}%{% else %}{% t "No Data" "Tiada Data" %}{% endif %}</b>
                                 &bull; <span style="color:#6d3ec4;">60% Mata + 40% Coverage</span>
                             </p>
                             {% if cpd_trajectory and cpd_trajectory.coverage.missing %}
                             <p style="margin: 4px 0 0 0; color: #9a3412; font-size: 11.5px; font-weight: 700;">
-                                Domain belum diliputi:
+                                {% t "Domains not yet covered:" "Domain belum diliputi:" %}
                                 {% for domain in cpd_trajectory.per_domain %}
                                     {% if domain.status == 'MISSING' %}{{ domain.label }}{% if domain.is_rare %} (Rare 1.5x){% endif %}{% if not forloop.last %}, {% endif %}{% endif %}
                                 {% endfor %}
@@ -387,7 +387,7 @@
 
                     {% if cpd_metrics.legacy_count %}
                     <div style="background:#fff7ed; border:1px solid #fed7aa; border-left:4px solid #ea580c; color:#9a3412; border-radius:10px; padding:11px 14px; margin-bottom:16px; font-size:12px; font-weight:700;">
-                        ⚠️ {{ cpd_metrics.legacy_count }} rekod CPD legacy tanpa domain KKM. Rekod ini dipaparkan sebagai <b>Legacy — Not Counted</b> dan tidak mempengaruhi skor komposit.
+                        ⚠️ {{ cpd_metrics.legacy_count }} {% t "legacy CPD records without a KKM domain. These records are displayed as" "rekod CPD legacy tanpa domain KKM. Rekod ini dipaparkan sebagai" %} <b>Legacy — Not Counted</b> {% t "and do not affect the composite score." "dan tidak mempengaruhi skor komposit." %}
                     </div>
                     {% endif %}
 
@@ -427,7 +427,7 @@
                                         {% endif %}
                                     </div>
                                     <div style="font-size: 11.5px; color: #6f628b; margin-top: 4px;">
-                                        {{ claim.category }} &bull; {{ claim.sub_category|default:"Standard" }} ({{ claim.role }}) &bull; <b>{{ claim.points }} mata</b> &bull; Tarikh: {{ claim.event_date|date:"d/m/Y" }}
+                                        {{ claim.category }} &bull; {{ claim.sub_category|default:"Standard" }} ({{ claim.role }}) &bull; <b>{{ claim.points }} {% t "points" %}</b> &bull; {% t "Date:" %} {{ claim.event_date|date:"d/m/Y" }}
                                         {% if claim.certificate %}
                                             &bull; <a href="{{ claim.certificate.url }}" target="_blank" style="color: #6d3ec4; font-weight: 800; text-decoration: underline;">Lihat Sijil ↗</a>
                                         {% endif %}

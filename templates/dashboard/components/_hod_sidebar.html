@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 
 <!-- SIDEBAR HOD DENGAN BUTANG MENU (SERAGAM DENGAN STAFF; LOGO KINI DI TOP NAVIGATION) -->
 <div class="sidebar sidebar-toggleable" id="mySidebar">
@@ -10,14 +10,14 @@
         </button>
     </div>
 
-    <a href="{% url 'hod_dashboard' %}?section=Dashboard" class="nav-btn {% if section == 'Dashboard' %}active{% endif %}" title="Dashboard">
+    <a href="{% url 'hod_dashboard' %}?section=Dashboard" class="nav-btn {% if section == 'Dashboard' %}active{% endif %}" title="{% t 'Dashboard' %}">
         <div style="width: 22px; display: flex; justify-content: center;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         </div>
-        <span class="hide-on-collapse">Dashboard</span>
+        <span class="hide-on-collapse">{% t "Dashboard" %}</span>
     </a>
 
-    <div class="sidebar-section-title hide-on-collapse">MONITORED DEPARTMENT</div>
+    <div class="sidebar-section-title hide-on-collapse">{% t "MONITORED DEPARTMENT" %}</div>
 
     <!-- MONITORED DEPARTMENT EVALUATION MODULE (FMS / CTS) -->
     <a href="{% url 'cts_module' %}?dept={{ user.profile.department|default:'FMS' }}&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if sub_module == 'Clinical' or sub_module == 'Operational' or sub_module == 'Interpersonal' %}active{% endif %}" title="Enter Evaluation Module: {% if user.profile.department == 'CTS' %}Cardiothoracic Surgery (CTS){% else %}Family Medicine Specialist (FMS){% endif %}">
@@ -25,72 +25,72 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4M12 7v4m-2-2h4"/></svg>
         </div>
         <span class="hide-on-collapse hod-nav-label">
-            {% if user.profile.department == 'CTS' %}Cardiothoracic (CTS){% else %}Family Medicine (FMS){% endif %}
+            {% if user.profile.department == 'CTS' %}{% t "Cardiothoracic (CTS)" %}{% else %}{% t "Family Medicine (FMS)" %}{% endif %}
         </span>
         <span class="hide-on-collapse hod-nav-value">{{ user.profile.department|default:'FMS' }}</span>
     </a>
 
-    <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">OVERALL STATISTICS</div>
+    <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">{% t "OVERALL STATISTICS" %}</div>
 
     <!-- KPI 2: Total Staff -->
-    <a href="{% url 'overall_analytics' %}?type=staff&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'staff' %}active{% endif %}" title="Total Staff">
+    <a href="{% url 'overall_analytics' %}?type=staff&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'staff' %}active{% endif %}" title="{% t 'Total Staff' %}">
         <div style="width: 22px; display: flex; justify-content: center; position: relative;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
             {% if hod_pillar_alerts.Clinical > 0 or hod_pillar_alerts.Operational > 0 or hod_pillar_alerts.Interpersonal > 0 or pending_validation_count > 0 %}<span class="hod-nav-dot" aria-hidden="true"></span>{% endif %}
         </div>
-        <span class="hide-on-collapse hod-nav-label">Total Staff</span>
+        <span class="hide-on-collapse hod-nav-label">{% t "Total Staff" %}</span>
         {% if total_staff is not None %}<span class="hide-on-collapse hod-nav-value">{{ total_staff }}</span>{% endif %}
     </a>
 
     <!-- KPI 3: Avg Performance -->
-    <a href="{% url 'overall_analytics' %}?type=performance&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'performance' %}active{% endif %}" title="Average Performance">
+    <a href="{% url 'overall_analytics' %}?type=performance&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'performance' %}active{% endif %}" title="{% t 'Avg Performance' %}">
         <div style="width: 22px; display: flex; justify-content: center;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         </div>
-        <span class="hide-on-collapse hod-nav-label">Avg Performance</span>
+        <span class="hide-on-collapse hod-nav-label">{% t "Avg Performance" %}</span>
         {% if avg_performance is not None %}<span class="hide-on-collapse hod-nav-value pct-label">{{ avg_performance }}%</span>{% endif %}
     </a>
 
     <!-- KPI 4: Evaluations Done -->
-    <a href="{% url 'overall_analytics' %}?type=evaluations&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'evaluations' %}active{% endif %}" title="Evaluations Done">
+    <a href="{% url 'overall_analytics' %}?type=evaluations&state={{ pilihan_negeri|default:'All States' }}&clinic={{ pilihan_klinik|default:'All Clinics' }}" class="nav-btn {% if analytic_type == 'evaluations' %}active{% endif %}" title="{% t 'Evaluations Done' %}">
         <div style="width: 22px; display: flex; justify-content: center;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
         </div>
-        <span class="hide-on-collapse hod-nav-label">Evaluations Done</span>
+        <span class="hide-on-collapse hod-nav-label">{% t "Evaluations Done" %}</span>
         {% if evaluations_completed is not None %}<span class="hide-on-collapse hod-nav-value">{{ evaluations_completed }}</span>{% endif %}
     </a>
 
-    <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">ADMINISTRATION MENU</div>
+    <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">{% t "ADMINISTRATION MENU" %}</div>
 
-    <a href="{% url 'hod_dashboard' %}?section=Settings" class="nav-btn {% if section == 'Settings' %}active{% endif %}" title="Settings">
+    <a href="{% url 'hod_dashboard' %}?section=Settings" class="nav-btn {% if section == 'Settings' %}active{% endif %}" title="{% t 'Settings' %}">
         <div style="width: 22px; display: flex; justify-content: center;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
         </div>
-        <span class="hide-on-collapse">Settings</span>
+        <span class="hide-on-collapse">{% t "Settings" %}</span>
     </a>
 
-    <a href="#" class="nav-btn" title="Reports">
+    <a href="#" class="nav-btn" title="{% t 'Reports' %}">
         <div style="width: 22px; display: flex; justify-content: center;">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         </div>
-        <span class="hide-on-collapse">Reports</span>
+        <span class="hide-on-collapse">{% t "Reports" %}</span>
     </a>
 
     <div style="margin-top: auto;">
         {% if section != 'Dashboard' %}
-        <a href="{% url 'hod_dashboard' %}?section=Dashboard" class="nav-btn" title="Back to Dashboard">
+        <a href="{% url 'hod_dashboard' %}?section=Dashboard" class="nav-btn" title="{% t 'Back to Dashboard' %}">
             <div style="width: 22px; display: flex; justify-content: center;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
             </div>
-            <span class="hide-on-collapse">Back to Dashboard</span>
+            <span class="hide-on-collapse">{% t "Back to Dashboard" %}</span>
         </a>
         {% endif %}
 
-        <a href="{% url 'logout' %}" class="btn-logout" title="Logout">
+        <a href="{% url 'logout' %}" class="btn-logout" title="{% t 'Logout' %}">
             <div style="width: 22px; display: flex; justify-content: center;">
                 <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
             </div>
-            <span class="hide-on-collapse">Logout</span>
+            <span class="hide-on-collapse">{% t "Logout" %}</span>
         </a>
     </div>
 </div>

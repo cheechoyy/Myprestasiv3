@@ -1,10 +1,10 @@
-{% load static %}
+{% load static i18n_extras %}
 <!DOCTYPE html>
-<html lang="en" {% if request.session.dark_mode %}class="dark"{% endif %}>
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}" {% if request.session.dark_mode %}class="dark"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Staff Portal - MyPrestasi</title>
+    <title>{% t "Staff Portal - MyPrestasi" %}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <!-- WARNA GRADIENT MERAH -> KUNING -> HIJAU UNTUK CARTA STAFF
@@ -367,8 +367,8 @@
         {% elif section == 'Settings' %}
             <div class="card settings-card" style="width: 100%; box-sizing: border-box; flex-grow: 1;">
                 <div class="settings-head">
-                    <h3>System Settings</h3>
-                    <p>Manage your MyPrestasi environment preferences.</p>
+                    <h3>{% t "System Settings" %}</h3>
+                    <p>{% t "Manage your MyPrestasi environment preferences." %}</p>
                 </div>
 
                 <form method="POST" style="width: 100%;">
@@ -378,17 +378,17 @@
                     <!-- Senarai tetapan: nama di kiri, kawalan di kanan -->
                     <div class="settings-list">
                         <div class="settings-row">
-                            <div class="settings-label"><strong>Language / Bahasa</strong></div>
+                            <div class="settings-label"><strong>{% t "Language" %}</strong></div>
                             <div class="settings-control">
                                 <select name="language">
-                                    <option>English (UK)</option>
-                                    <option>Bahasa Melayu</option>
+                                    <option value="en" {% if current_lang == 'en' %}selected{% endif %}>English</option>
+                                    <option value="ms" {% if current_lang == 'ms' %}selected{% endif %}>Bahasa Melayu</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="settings-row">
-                            <div class="settings-label"><strong>Timezone</strong></div>
+                            <div class="settings-label"><strong>{% t "Timezone" %}</strong></div>
                             <div class="settings-control">
                                 <select name="timezone">
                                     <option>Asia/Kuala_Lumpur (MYT +08:00)</option>
@@ -399,7 +399,7 @@
                         </div>
 
                         <div class="settings-row">
-                            <div class="settings-label"><strong>Date & Time Format</strong></div>
+                            <div class="settings-label"><strong>{% t "Date & Time Format" %}</strong></div>
                             <div class="settings-control">
                                 <select name="date_format">
                                     <option>DD/MM/YYYY (24-hour)</option>
@@ -411,8 +411,8 @@
 
                         <div class="settings-row">
                             <div class="settings-label">
-                                <strong>Dark Mode</strong>
-                                <span>Toggle dark theme interface</span>
+                                <strong>{% t "Dark Mode" %}</strong>
+                                <span>{% t "Toggle dark theme interface" %}</span>
                             </div>
                             <div class="settings-control settings-control-switch">
                                 <label class="switch">
@@ -424,7 +424,7 @@
                     </div>
 
                     <div class="settings-actions">
-                        <button type="submit" class="submit-btn">Save Preferences</button>
+                        <button type="submit" class="submit-btn">{% t "Save Preferences" %}</button>
                     </div>
                 </form>
             </div>
@@ -496,5 +496,6 @@
 
     <!-- MODALS, FOOTER & SCRIPTS -->
     {% include 'dashboard/components/_modals_and_scripts.html' %}
+    {% include 'dashboard/components/_i18n_runtime.html' %}
 </body>
 </html>

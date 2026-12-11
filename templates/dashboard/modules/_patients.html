@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 <div class="patients-page">
     <!-- HEADER BANNER & PDPA PRIVACY NOTICE -->
     <div style="background: white; border: 1px solid #d8c7f4; padding: 14px 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(21, 10, 53, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
@@ -43,7 +43,7 @@
 
         {% if patient_directory %}
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e7dff2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 11px; font-weight: 800; color: #6f628b; text-transform: uppercase;">Pesakit Dipantau ({{ patient_total_count }}):</span>
+            <span style="font-size: 11px; font-weight: 800; color: #6f628b; text-transform: uppercase;">{% t "Monitored Patients" "Pesakit Dipantau" %} ({{ patient_total_count }}):</span>
             {% for pt in patient_directory %}
                 <a href="?section=Clinical&subview=patients&patient_q={{ pt.search_token|urlencode }}" style="text-decoration: none; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 20px; transition: all 0.15s;
                     {% if selected_patient and selected_patient.key == pt.key %}
@@ -125,7 +125,7 @@
                 <div style="overflow: hidden;">{{ hba1c_chart_html|safe }}</div>
             {% else %}
                 <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; border-radius: 12px; padding: 28px; text-align: center; color: #6f628b; font-size: 13px;">
-                    Pesakit ini mempunyai <b>{{ selected_patient.visit_count }} rekod lawatan</b>, tetapi nilai bacaan <b>HbA1c (%)</b> belum diisi lagi. Masukkan bacaan HbA1c pada lawatan seterusnya untuk melukis graf trend.
+                    Pesakit ini mempunyai <b>{{ selected_patient.visit_count }} {% t "visit records" %}</b>, tetapi nilai bacaan <b>HbA1c (%)</b> belum diisi lagi. Masukkan bacaan HbA1c pada lawatan seterusnya untuk melukis graf trend.
                 </div>
             {% endif %}
         </div>
@@ -187,9 +187,9 @@
         <div class="card" style="padding: 40px 28px; text-align: center; border: 1.5px dashed #d8c7f4;">
             <div style="font-size: 38px; margin-bottom: 10px;">🔍</div>
             {% if patient_search_query %}
-                <h3 style="margin: 0 0 6px 0; color: #150a35; font-size: 18px; font-weight: 900;">Tiada Rekod Padan untuk "{{ patient_search_query }}"</h3>
+                <h3 style="margin: 0 0 6px 0; color: #150a35; font-size: 18px; font-weight: 900;">{% t "No Matching Records for" "Tiada Rekod Padan untuk" %} "{{ patient_search_query }}"</h3>
                 <p style="margin: 0 auto 18px auto; max-width: 480px; color: #6f628b; font-size: 13px;">
-                    Pastikan No. MRN atau No. NRIC dimasukkan dengan betul, atau daftarkan kes pesakit baharu melalui modul <b>Clinical Data</b>.
+                    {% t "Make sure the MRN or NRIC number is entered correctly, or register a new patient case through the" "Pastikan No. MRN atau No. NRIC dimasukkan dengan betul, atau daftarkan kes pesakit baharu melalui modul" %} <b>Clinical Data</b>.
                 </p>
             {% else %}
                 <h3 style="margin: 0 0 6px 0; color: #150a35; font-size: 18px; font-weight: 900;">Belum Ada Profil Pesakit Dalam Rekod Anda</h3>

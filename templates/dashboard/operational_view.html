@@ -1,10 +1,10 @@
-{% load static %}
+{% load static i18n_extras %}
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Operational Evaluation - MyPrestasi</title>
+    <title>{% t "Operational Evaluation - MyPrestasi" %}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <!-- WARNA CARTA: KOD WARNA SAMA DENGAN STAFF (merah -> kuning -> hijau) -->
@@ -27,16 +27,16 @@
 
         <div class="content-card" style="border-radius: 16px; padding: 20px 24px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <span style="font-size: 15px; font-weight: 900; color: #150a35;">Operational Workspace</span>
+                <span style="font-size: 15px; font-weight: 900; color: #150a35;">{% t "Operational" %} {% t "Workspace" %}</span>
             </div>
 
             <div class="hod-underline-tabs">
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Productivity" class="hod-underline-tab {% if active_tab == 'Productivity' %}active{% endif %}">
-                    <span>Productivity</span>
+                    <span>{% t "Productivity" %}</span>
                     {% with a=hod_module_alerts.productivity %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Innovation" class="hod-underline-tab {% if active_tab == 'Innovation' %}active{% endif %}">
-                    <span>Innovation</span>
+                    <span>{% t "Innovation" %}</span>
                     {% with a=hod_module_alerts.innovation %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
             </div>
@@ -117,7 +117,7 @@
                             </select>
 
                             <label class="input-label" style="margin-top: 0;">Catatan Penyeliaan HOD</label>
-                            <textarea name="message_text" class="custom-textarea" required style="background: white; height: 95px; margin-bottom: 12px;" placeholder="Tulis cadangan penyelarasan klinik atau sokongan untuk {{ pilihan_doktor }}..."></textarea>
+                            <textarea name="message_text" class="custom-textarea" required style="background: white; height: 95px; margin-bottom: 12px;" placeholder="{% t 'Write clinic coordination suggestions or support for' 'Tulis cadangan penyelarasan klinik atau sokongan untuk' %} {{ pilihan_doktor }}..."></textarea>
 
                             <button type="submit" class="btn-save" style="display: flex; align-items: center; justify-content: center; gap: 8px;">
                                 <svg style="width: 17px; height: 17px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>

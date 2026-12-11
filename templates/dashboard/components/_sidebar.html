@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 
 <!-- SIDEBAR DENGAN BUTANG MENU (LOGO KINI DI TOP NAVIGATION) -->
     <div class="sidebar sidebar-toggleable" id="mySidebar">
@@ -10,48 +10,48 @@
             </button>
         </div>
 
-        <div class="sidebar-section-title hide-on-collapse">MAIN MENU</div>
+        <div class="sidebar-section-title hide-on-collapse">{% t "MAIN MENU" %}</div>
         
-        <a href="?section=Dashboard" class="nav-btn {% if section == 'Dashboard' %}active{% endif %}" title="Home (Coaching Hub)">
+        <a href="?section=Dashboard" class="nav-btn {% if section == 'Dashboard' %}active{% endif %}" title="{% t 'Home (Coaching Hub)' %}">
             <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
             </div>
-            <span class="hide-on-collapse">Home</span>
+            <span class="hide-on-collapse">{% t "Home" %}</span>
         </a>
         
-        <a href="?section=Performance" class="nav-btn {% if section == 'Performance' %}active{% endif %}" title="My Performance (Spider Web & CUSUM)">
+        <a href="?section=Performance" class="nav-btn {% if section == 'Performance' %}active{% endif %}" title="{% t 'My Performance (Spider Web & CUSUM)' %}">
             <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
             </div>
-            <span class="hide-on-collapse">My Performance</span>
+            <span class="hide-on-collapse">{% t "My Performance" %}</span>
         </a>
 
-        <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">3 CORE PILLARS</div>
+        <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">{% t "3 CORE PILLARS" %}</div>
         
-        <a href="?section=Clinical" class="nav-btn {% if section == 'Clinical' %}active{% endif %}" title="Pillar 1: Clinical Excellence">
+        <a href="?section=Clinical" class="nav-btn {% if section == 'Clinical' %}active{% endif %}" title="{% t 'Pillar 1: Clinical Excellence' %}">
             <div style="width: 22px; display: flex; justify-content: center; shrink-0; position: relative;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 12v3m0 0l3-3m-3 3l-3-3"/></svg>
                 {% if pillar_alert_counts.Clinical > 0 %}<span class="staff-nav-dot" aria-hidden="true"></span>{% endif %}
             </div>
-            <span class="hide-on-collapse staff-nav-label">Clinical Excellence</span>
+            <span class="hide-on-collapse staff-nav-label">{% t "Clinical Excellence" %}</span>
             {% if pillar_alert_counts.Clinical > 0 %}<span class="hide-on-collapse staff-nav-alert">{{ pillar_alert_counts.Clinical }}</span>{% endif %}
         </a>
         
-        <a href="?section=Operational" class="nav-btn {% if section == 'Operational' %}active{% endif %}" title="Pillar 2: Operational">
+        <a href="?section=Operational" class="nav-btn {% if section == 'Operational' %}active{% endif %}" title="{% t 'Pillar 2: Operational' %}">
             <div style="width: 22px; display: flex; justify-content: center; shrink-0; position: relative;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
                 {% if pillar_alert_counts.Operational > 0 %}<span class="staff-nav-dot" aria-hidden="true"></span>{% endif %}
             </div>
-            <span class="hide-on-collapse staff-nav-label">Operational</span>
+            <span class="hide-on-collapse staff-nav-label">{% t "Operational" %}</span>
             {% if pillar_alert_counts.Operational > 0 %}<span class="hide-on-collapse staff-nav-alert">{{ pillar_alert_counts.Operational }}</span>{% endif %}
         </a>
         
-        <a href="?section=Interpersonal" class="nav-btn {% if section == 'Interpersonal' %}active{% endif %}" title="Pillar 3: Interpersonal Excellence">
+        <a href="?section=Interpersonal" class="nav-btn {% if section == 'Interpersonal' %}active{% endif %}" title="{% t 'Pillar 3: Interpersonal Excellence' %}">
             <div style="width: 22px; display: flex; justify-content: center; shrink-0; position: relative;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                 {% if pillar_alert_counts.Interpersonal > 0 %}<span class="staff-nav-dot" aria-hidden="true"></span>{% endif %}
             </div>
-            <span class="hide-on-collapse staff-nav-label">Interpersonal</span>
+            <span class="hide-on-collapse staff-nav-label">{% t "Interpersonal" %}</span>
             {% if pillar_alert_counts.Interpersonal > 0 %}<span class="hide-on-collapse staff-nav-alert">{{ pillar_alert_counts.Interpersonal }}</span>{% endif %}
         </a>
 
@@ -68,21 +68,21 @@
             .staff-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
         </style>
 
-        <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">ACCOUNT</div>
+        <div class="sidebar-section-title hide-on-collapse" style="margin-top: 15px;">{% t "ACCOUNT" %}</div>
         
-        <a href="?section=Settings" class="nav-btn {% if section == 'Settings' %}active{% endif %}" title="Settings">
+        <a href="?section=Settings" class="nav-btn {% if section == 'Settings' %}active{% endif %}" title="{% t 'Settings' %}">
             <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
             </div>
-            <span class="hide-on-collapse">Settings</span>
+            <span class="hide-on-collapse">{% t "Settings" %}</span>
         </a>
         
         <div style="margin-top: auto;">
-            <a href="{% url 'logout' %}" class="btn-logout" title="Logout">
+            <a href="{% url 'logout' %}" class="btn-logout" title="{% t 'Logout' %}">
                 <div style="width: 22px; display: flex; justify-content: center; shrink-0;">
                     <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 </div>
-                <span class="hide-on-collapse">Logout</span>
+                <span class="hide-on-collapse">{% t "Logout" %}</span>
             </a>
         </div>
     </div>

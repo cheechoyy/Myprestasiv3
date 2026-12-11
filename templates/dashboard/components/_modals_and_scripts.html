@@ -1,48 +1,52 @@
-{% load static %}
+{% load static i18n_extras %}
 
 <!-- FOOTER -->
-<div class="custom-footer">Copyright © 2026 MyPrestasi KKM | Health Performance Unit</div>
+<div class="custom-footer">Copyright © 2026 MyPrestasi KKM | {% t "Health Performance Unit (HPU)" %}</div>
 
 <!-- MODAL SETTINGS -->
 <div class="modal-overlay" id="settingsModal">
     <div class="modal-content" style="width: 400px;">
         <button class="modal-close" onclick="closeSettings()">✖</button>
-        <h2 style="color: #1E3A8A; margin-top: 0; font-weight: 900;">⚙️ System Settings</h2>
-        <p style="color: #64748b; font-size: 13px; margin-bottom: 20px;">Manage your MyPrestasi environment preferences.</p>
+        <h2 style="color: #1E3A8A; margin-top: 0; font-weight: 900;">⚙️ {% t "System Settings" %}</h2>
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 20px;">{% t "Manage your MyPrestasi environment preferences." %}</p>
 
-        <div class="setting-item" style="padding-top: 5px;">
-            <div style="width: 100%;">
-                <strong style="color: #2b3674; font-size: 13px;">Language / Bahasa</strong>
-                <select style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: 'Inter'; font-size: 13px; background: #f8f9fa; margin-top: 5px;">
-                    <option>English (UK)</option>
-                    <option>Bahasa Melayu</option>
-                </select>
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="system_settings">
+            <div class="setting-item" style="padding-top: 5px;">
+                <div style="width: 100%;">
+                    <strong style="color: #2b3674; font-size: 13px;">{% t "Language" %}</strong>
+                    <select name="language" style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: 'Inter'; font-size: 13px; background: #f8f9fa; margin-top: 5px;">
+                        <option value="en" {% if current_lang == 'en' %}selected{% endif %}>English</option>
+                        <option value="ms" {% if current_lang == 'ms' %}selected{% endif %}>Bahasa Melayu</option>
+                    </select>
+                </div>
             </div>
-        </div>
 
-        <div class="setting-item">
-            <div style="width: 100%;">
-                <strong style="color: #2b3674; font-size: 13px;">Timezone</strong>
-                <select style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: 'Inter'; font-size: 13px; background: #f8f9fa; margin-top: 5px;">
-                    <option>Asia/Kuala_Lumpur (MYT +08:00)</option>
-                    <option>Asia/Kuching (MYT +08:00)</option>
-                    <option>UTC (Coordinated Universal Time)</option>
-                </select>
+            <div class="setting-item">
+                <div style="width: 100%;">
+                    <strong style="color: #2b3674; font-size: 13px;">{% t "Timezone" %}</strong>
+                    <select name="timezone" style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: 'Inter'; font-size: 13px; background: #f8f9fa; margin-top: 5px;">
+                        <option>Asia/Kuala_Lumpur (MYT +08:00)</option>
+                        <option>Asia/Kuching (MYT +08:00)</option>
+                        <option>UTC (Coordinated Universal Time)</option>
+                    </select>
+                </div>
             </div>
-        </div>
 
-        <div class="setting-item">
-            <div>
-                <strong style="color: #2b3674; font-size: 13px;">Dark Mode</strong>
-                <div style="font-size: 11px; color: #a3aed1; margin-top: 3px;">Toggle dark theme interface</div>
+            <div class="setting-item">
+                <div>
+                    <strong style="color: #2b3674; font-size: 13px;">{% t "Dark Mode" %}</strong>
+                    <div style="font-size: 11px; color: #a3aed1; margin-top: 3px;">{% t "Toggle dark theme interface" %}</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="darkModeToggle" name="dark_mode" {% if request.session.dark_mode %}checked{% endif %}>
+                    <span class="slider"></span>
+                </label>
             </div>
-            <label class="switch">
-                <input type="checkbox" id="darkModeToggle">
-                <span class="slider"></span>
-            </label>
-        </div>
-        
-        <button class="submit-btn" style="margin-top: 15px;" onclick="closeSettings()">Save Preferences</button>
+
+            <button class="submit-btn" type="submit" style="margin-top: 15px;">{% t "Save Preferences" %}</button>
+        </form>
     </div>
 </div>
 

@@ -1,0 +1,26 @@
+# Set dependencies langsung dan transitif daripada pip freeze pada CPython 3.13, Windows x64.
+# Pakej bootstrap pip dikecualikan.
+asgiref==3.13.0
+branca==0.8.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
+Django==5.2.20
+djangorestframework==3.18.3
+folium==0.20.0
+idna==3.21
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+narwhals==2.31.0
+numpy==2.4.4
+packaging==26.4
+pandas==2.3.3
+plotly==6.5.2
+PyMySQL==1.1.2
+python-dateutil==4.0.0
+python-decouple==3.8
+pytz==2026.6
+requests==2.34.2
+sqlparse==0.6.1
+tzdata==2026.6
+urllib3==2.8.0
+xyzservices==2026.9.1

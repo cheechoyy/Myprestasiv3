@@ -1,9 +1,10 @@
+{% load static i18n_extras %}
 <!DOCTYPE html>
-<html lang="en" {% if request.session.dark_mode %}class="dark"{% endif %}>
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}" {% if request.session.dark_mode %}class="dark"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pusat Kawalan HPU - MyPrestasi</title>
+    <title>{% t "HPU Control Centre" %} - MyPrestasi</title>
     <!-- Fonts & Tailwind CSS CDN -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -49,13 +50,13 @@
         
         <!-- Navigation Links -->
         <div class="flex flex-col py-6 px-3 gap-3 flex-grow whitespace-nowrap overflow-y-auto overflow-x-hidden">
-            <div class="text-[10px] font-extrabold text-rose-300/40 uppercase tracking-widest mb-1 px-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">Modul Teknikal</div>
+            <div class="text-[10px] font-extrabold text-rose-300/40 uppercase tracking-widest mb-1 px-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">{% t "Technical Modules" %}</div>
             
             <button onclick="switchTab('users')" id="nav-users" class="nav-item bg-rose-900/80 text-rose-50 font-bold p-3 rounded-xl flex items-center gap-4 border border-rose-700/50 shadow-sm relative w-full text-left transition-all">
                 <div class="shrink-0 flex items-center justify-center w-8">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                 </div>
-                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">Pengurusan Pengguna</span>
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">{% t "User Management" %}</span>
                 <div class="active-indicator absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-rose-400 rounded-r-full"></div>
             </button>
             
@@ -63,7 +64,7 @@
                 <div class="shrink-0 flex items-center justify-center w-8">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
                 </div>
-                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">Pangkalan Data (DB)</span>
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">{% t "Database (DB)" %}</span>
                 <div class="active-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-rose-400 rounded-r-full"></div>
             </button>
             
@@ -71,7 +72,7 @@
                 <div class="shrink-0 flex items-center justify-center w-8">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
                 </div>
-                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">Tetapan Sistem</span>
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">{% t "System Settings" %}</span>
                 <div class="active-indicator hidden absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-rose-400 rounded-r-full"></div>
             </button>
         </div>
@@ -82,7 +83,7 @@
                 <div class="shrink-0 flex items-center justify-center w-8">
                     <svg class="w-6 h-6 group-hover/logout:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 </div>
-                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">Log Keluar</span>
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-sm">{% t "Logout" %}</span>
             </a>
         </div>
     </div>
@@ -95,12 +96,15 @@
             <!-- HEADER -->
             <div class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 w-full">
                 <div>
-                    <h1 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-2" id="page-title">Pusat Kawalan Utama</h1>
-                    <p class="text-slate-500 font-medium text-sm sm:text-base" id="page-subtitle">Uruskan akaun, peranan pengguna, dan selenggara sistem MyPrestasi.</p>
+                    <h1 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-2" id="page-title">{% t "HPU Control Centre" %}</h1>
+                    <p class="text-slate-500 font-medium text-sm sm:text-base" id="page-subtitle">{% t "Manage user accounts, roles and MyPrestasi system maintenance." %}</p>
                 </div>
-                <div class="bg-white border border-slate-200 px-5 py-2.5 rounded-xl shadow-sm text-sm font-bold text-slate-600 flex items-center gap-3 shrink-0">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Sistem Beroperasi (V4.2)
+                <div class="flex items-center gap-3 shrink-0">
+                    {% include 'dashboard/components/_language_switcher.html' with language_switch_id='hpu-header' %}
+                    <div class="bg-white border border-slate-200 px-5 py-2.5 rounded-xl shadow-sm text-sm font-bold text-slate-600 flex items-center gap-3">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        {% t "System Operational (V4.2)" %}
+                    </div>
                 </div>
             </div>
 
@@ -125,7 +129,7 @@
                         <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         </div>
-                        Daftar Akaun Baharu
+                        {% t "Register New Account" %}
                     </h2>
                     
                     <form method="POST" class="space-y-6">
@@ -133,24 +137,24 @@
                         <input type="hidden" name="form_type" value="create_user">
                         
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">ID Pengguna (Username)</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "User ID (Username)" %}</label>
                             <input type="text" name="username" placeholder="cth: dr_azlan..." required class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-semibold text-slate-800 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all placeholder:text-slate-400">
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">Kata Laluan</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "Password" %}</label>
                             <input type="password" name="password" placeholder="••••••••" required class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-semibold text-slate-800 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all placeholder:text-slate-400">
                         </div>
 
                         <div class="h-px w-full bg-slate-100 my-2"></div>
 
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">Peranan (Role)</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "Role" %}</label>
                             <div class="relative">
                                 <select name="role" id="create_role" onchange="updateRoleFields('create')" class="w-full appearance-none bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all cursor-pointer">
-                                    <option value="HOD">Ketua Jabatan / Pakar (HOD)</option>
-                                    <option value="STAFF">Pegawai Perubatan (MO)</option>
-                                    <option value="AUDITOR">Pegawai Audit Kualiti</option>
+                                    <option value="HOD">{% t "Head of Department (HOD)" %}</option>
+                                    <option value="STAFF">{% t "Medical Officer (MO)" %}</option>
+                                    <option value="AUDITOR">{% t "Quality Auditor" %}</option>
                                 </select>
                                 <div class="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -158,7 +162,7 @@
                             </div>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">Skop HOD (HOD Scope)</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "HOD Scope" %}</label>
                             <div class="relative">
                                 <select name="scope" id="create_scope" onchange="updateScopeFields('create', this.value)" class="w-full appearance-none bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all cursor-pointer">
                                     {% for value, label in hod_scope_choices %}
@@ -169,19 +173,19 @@
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                             </div>
-                            <p class="text-[11px] font-semibold text-slate-400 mt-1.5">Hanya terpakai untuk akaun HOD.</p>
+                            <p class="text-[11px] font-semibold text-slate-400 mt-1.5">{% t "Applicable to HOD accounts only." %}</p>
                         </div>
 
 
 
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">Jabatan / Modul</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "Department / Module" %}</label>
                             <div class="relative">
                                 <select name="department" class="w-full appearance-none bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all cursor-pointer">
-                                    <option value="FMS">Family Medicine Specialist (FMS)</option>
-                                    <option value="CTS">Cardiothoracic Surgery (CTS)</option>
-                                    <option value="PEDS">Pediatrics</option>
-                                    <option value="ONG">O&G</option>
+                                    <option value="FMS">{% t "Family Medicine Specialist (FMS)" %}</option>
+                                    <option value="CTS">{% t "Cardiothoracic Surgery (CTS)" %}</option>
+                                    <option value="PEDS">{% t "Pediatrics" %}</option>
+                                    <option value="ONG">{% t "Obstetrics & Gynaecology (O&G)" %}</option>
                                 </select>
                                 <div class="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -190,18 +194,18 @@
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">Assigned Facility / Clinic</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "Assigned Facility / Clinic" %}</label>
                             <input type="text" name="facility" id="create_facility" value="Klinik Kesihatan Medong" required class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-semibold text-slate-800 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all">
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">State</label>
+                            <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "State" %}</label>
                             <input type="text" name="state" id="create_state" value="Sarawak" required class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 text-sm font-semibold text-slate-800 focus:border-rose-500 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all">
                         </div>
 
                         <button type="submit" class="w-full flex justify-center gap-2 bg-rose-700 hover:bg-rose-900 text-white font-black text-base py-4 rounded-xl mt-2 transition-all duration-300 shadow-xl shadow-rose-700/20 hover:shadow-rose-900/40 hover:-translate-y-1">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                            Cipta Akaun Sistem
+                            {% t "Create System Account" %}
                         </button>
                     </form>
                 </div>
@@ -211,11 +215,11 @@
                     
                     <div class="p-8 border-b border-slate-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-white">
                         <div>
-                            <h2 class="text-xl font-black text-slate-800">Senarai Pengguna Aktif</h2>
-                            <p class="text-sm font-medium text-slate-500 mt-1">Pengurusan pangkalan data pengguna terkini.</p>
+                            <h2 class="text-xl font-black text-slate-800">{% t "Active User List" %}</h2>
+                            <p class="text-sm font-medium text-slate-500 mt-1">{% t "Current user database management." %}</p>
                         </div>
                         <span class="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-black px-4 py-2 rounded-xl uppercase tracking-wider shrink-0">
-                            {{ users|length }} Rekod Dijumpai
+                            {{ users|length }} {% t "Records Found" %}
                         </span>
                     </div>
                     
@@ -223,10 +227,10 @@
                         <table class="w-full text-left border-collapse">
                             <thead class="bg-slate-50 text-slate-500 text-[10px] uppercase font-black tracking-widest sticky top-0 z-10 shadow-sm">
                                 <tr>
-                                    <th class="px-8 py-5 border-b border-slate-200">ID Pengguna</th>
-                                    <th class="px-8 py-5 border-b border-slate-200">Peranan</th>
-                                    <th class="px-8 py-5 border-b border-slate-200">Jabatan</th>
-                                    <th class="px-8 py-5 border-b border-slate-200 text-center">Tindakan</th>
+                                    <th class="px-8 py-5 border-b border-slate-200">{% t "User ID" %}</th>
+                                    <th class="px-8 py-5 border-b border-slate-200">{% t "Role" %}</th>
+                                    <th class="px-8 py-5 border-b border-slate-200">{% t "Department" %}</th>
+                                    <th class="px-8 py-5 border-b border-slate-200 text-center">{% t "Actions" %}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
@@ -259,7 +263,7 @@
                                     <td class="px-8 py-5 text-center">
                                         <div class="flex items-center justify-center gap-1.5">
                                             <!-- Login As -->
-                                            <button onclick="alert('Fungsi Log Masuk Sebagai {{ u.user.username }} akan diaktifkan.')" class="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Log Masuk Sebagai">
+                                            <button onclick="alert('{% t 'Login As function for' 'Fungsi Log Masuk Sebagai' %} {{ u.user.username }} {% t 'will be enabled.' 'akan diaktifkan.' %}')" class="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="{% t 'Login As' 'Log Masuk Sebagai' %}">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                             </button>
                                             <!-- Edit (Menghantar maklumat fasiliti & negeri ke modal) -->
@@ -277,8 +281,8 @@
                                 <tr>
                                     <td colspan="4" class="px-8 py-16 text-center text-slate-400">
                                         <svg class="w-16 h-16 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
-                                        <div class="font-bold text-base">Tiada Pengguna Didaftarkan</div>
-                                        <div class="text-sm font-medium mt-1">Sila cipta akaun baharu menggunakan borang di sebelah kiri.</div>
+                                        <div class="font-bold text-base">{% t "No Registered Users" %}</div>
+                                        <div class="text-sm font-medium mt-1">{% t "Please create a new account using the form on the left." %}</div>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -294,12 +298,12 @@
                     <div class="w-24 h-24 bg-rose-50 rounded-full flex items-center justify-center text-rose-600 mb-6">
                         <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
                     </div>
-                    <h2 class="text-2xl font-black text-slate-800 mb-2">Pangkalan Data (SQLite3)</h2>
-                    <p class="text-slate-500 font-medium mb-8 max-w-md">Uruskan sandaran (backup), eksport data, dan selenggara pangkalan data utama MyPrestasi.</p>
+                    <h2 class="text-2xl font-black text-slate-800 mb-2">{% t "Database (SQLite3)" %}</h2>
+                    <p class="text-slate-500 font-medium mb-8 max-w-md">{% t "Manage backups, export data and maintain the main MyPrestasi database." %}</p>
                     
                     <button onclick="alert('Fungsi muat turun db.sqlite3 sedang diaktifkan oleh developer.')" class="bg-rose-700 hover:bg-rose-900 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg shadow-rose-700/20 hover:shadow-rose-900/40 transition-all flex items-center gap-3">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                        Muat Turun Sandaran (Backup)
+                        {% t "Download Backup" %}
                     </button>
                 </div>
             </div>
@@ -311,14 +315,29 @@
                         <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         </div>
-                        Konfigurasi Teknikal Global
+                        {% t "Global Technical Configuration" %}
                     </h2>
                     
                     <div class="space-y-6 max-w-2xl">
+                        <form method="POST" class="p-5 border-2 border-rose-200 rounded-2xl bg-rose-50/40">
+                            {% csrf_token %}
+                            <input type="hidden" name="form_type" value="system_settings">
+                            <div class="flex flex-col sm:flex-row sm:items-end gap-4">
+                                <div class="flex-1">
+                                    <label for="hpu-language" class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-2">{% t "Language" %}</label>
+                                    <select id="hpu-language" name="language" class="w-full appearance-none bg-white border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 outline-none cursor-pointer">
+                                        <option value="en" {% if current_lang == 'en' %}selected{% endif %}>English</option>
+                                        <option value="ms" {% if current_lang == 'ms' %}selected{% endif %}>Bahasa Melayu</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="bg-rose-700 hover:bg-rose-900 text-white font-black text-sm px-6 py-3.5 rounded-xl transition-all shadow-lg shadow-rose-700/20">{% t "Save Preferences" %}</button>
+                            </div>
+                        </form>
+
                         <div class="flex items-center justify-between p-5 border border-slate-200 rounded-2xl bg-slate-50/50">
                             <div>
-                                <h3 class="font-bold text-slate-800 text-sm">Modul Penyelenggaraan (Maintenance Mode)</h3>
-                                <p class="text-xs text-slate-500 mt-1">Halang semua pengguna kecuali HPU Admin dari mengakses sistem.</p>
+                                <h3 class="font-bold text-slate-800 text-sm">{% t "Maintenance Mode" %}</h3>
+                                <p class="text-xs text-slate-500 mt-1">{% t "Prevent all users except HPU Admin from accessing the system." %}</p>
                             </div>
                             <button onclick="this.classList.toggle('bg-emerald-500'); this.classList.toggle('bg-slate-300');" class="w-12 h-6 bg-slate-300 rounded-full relative transition-colors duration-300 cursor-pointer">
                                 <div class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 transition-transform duration-300 transform peer-checked:translate-x-6"></div>
@@ -327,8 +346,8 @@
 
                         <div class="flex items-center justify-between p-5 border border-slate-200 rounded-2xl bg-slate-50/50">
                             <div>
-                                <h3 class="font-bold text-slate-800 text-sm">Pendaftaran Automatik</h3>
-                                <p class="text-xs text-slate-500 mt-1">Benarkan pendaftaran melalui emel rasmi @moh.gov.my.</p>
+                                <h3 class="font-bold text-slate-800 text-sm">{% t "Automatic Registration" %}</h3>
+                                <p class="text-xs text-slate-500 mt-1">{% t "Allow registration through official @moh.gov.my email." %}</p>
                             </div>
                             <button onclick="this.classList.toggle('bg-emerald-500'); this.classList.toggle('bg-slate-300');" class="w-12 h-6 bg-emerald-500 rounded-full relative transition-colors duration-300 cursor-pointer">
                                 <div class="w-4 h-4 bg-white rounded-full absolute top-1 left-7 transition-transform duration-300"></div>
@@ -352,7 +371,7 @@
         <div class="relative bg-white rounded-3xl shadow-2xl w-full max-w-md mx-4 overflow-hidden transform transition-all duration-300 scale-95 opacity-0" id="modalContent">
             <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                 <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">
-                    <span class="text-rose-600">✏️</span> Edit User & Facility Assignment
+                    <span class="text-rose-600">✏️</span> {% t "Edit User & Facility Assignment" %}
                 </h3>
                 <button onclick="closeEditModal()" class="text-slate-400 hover:text-rose-600 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -365,22 +384,22 @@
                 <input type="hidden" name="original_username" id="edit_original_username">
                 
                 <div>
-                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">User ID / Username</label>
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">{% t "User ID (Username)" %}</label>
                     <input type="text" id="edit_username" name="new_username" readonly class="w-full bg-slate-100 border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-500 outline-none cursor-not-allowed">
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">Role</label>
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">{% t "Role" %}</label>
                     <select name="role" id="edit_role" onchange="updateRoleFields('edit')" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white outline-none cursor-pointer">
-                        <option value="STAFF">Staff (MO / Staff)</option>
-                        <option value="HOD">Head of Department (HOD)</option>
-                        <option value="HPU_ADMIN">Super Admin (HPU HQ)</option>
-                        <option value="AUDITOR">Quality Auditor</option>
+                        <option value="STAFF">{% t "Staff (MO / Staff)" %}</option>
+                        <option value="HOD">{% t "Head of Department (HOD)" %}</option>
+                        <option value="HPU_ADMIN">{% t "Super Admin (HQ)" %}</option>
+                        <option value="AUDITOR">{% t "Quality Auditor" %}</option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">HOD Scope</label>
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">{% t "HOD Scope" %}</label>
                     <select name="scope" id="edit_scope" onchange="updateScopeFields('edit', this.value)" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white outline-none cursor-pointer">
                         {% for value, label in hod_scope_choices %}
                         <option value="{{ value }}">{{ label }}</option>
@@ -389,29 +408,29 @@
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">Department</label>
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">{% t "Department" %}</label>
                     <select name="department" id="edit_department" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white outline-none cursor-pointer">
-                        <option value="FMS">Family Medicine Specialist (FMS)</option>
-                        <option value="CTS">Cardiothoracic Surgery (CTS)</option>
-                        <option value="PEDS">Pediatrics</option>
-                        <option value="ONG">O&G</option>
-                        <option value="HQ">Ibu Pejabat (HQ)</option>
+                        <option value="FMS">{% t "Family Medicine Specialist (FMS)" %}</option>
+                        <option value="CTS">{% t "Cardiothoracic Surgery (CTS)" %}</option>
+                        <option value="PEDS">{% t "Pediatrics" %}</option>
+                        <option value="ONG">{% t "Obstetrics & Gynaecology (O&G)" %}</option>
+                        <option value="HQ">{% t "Ibu Pejabat (HQ)" %}</option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">Assigned Facility / Clinic</label>
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">{% t "Assigned Facility / Clinic" %}</label>
                     <input type="text" name="facility" id="edit_facility" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white outline-none">
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">Assigned State</label>
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-widest mb-1.5">{% t "Assigned State" %}</label>
                     <input type="text" name="state" id="edit_state" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-700 focus:border-rose-500 focus:bg-white outline-none">
                 </div>
 
                 <div class="pt-3 flex gap-3">
-                    <button type="button" onclick="closeEditModal()" class="flex-1 bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-600 font-bold text-sm py-3 rounded-xl transition-all">Cancel</button>
-                    <button type="submit" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm py-3 rounded-xl shadow-lg shadow-rose-600/20 transition-all">Save Changes</button>
+                    <button type="button" onclick="closeEditModal()" class="flex-1 bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-600 font-bold text-sm py-3 rounded-xl transition-all">{% t "Cancel" %}</button>
+                    <button type="submit" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm py-3 rounded-xl shadow-lg shadow-rose-600/20 transition-all">{% t "Save Changes" %}</button>
                 </div>
             </form>
         </div>
@@ -437,8 +456,8 @@
             const isHod = role && role.value === 'HOD';
             facility.required = isHod && scope === 'FACILITY';
             state.required = isHod && (scope === 'FACILITY' || scope === 'STATE');
-            facility.placeholder = scope === 'NATIONAL' ? 'Optional untuk skop kebangsaan' : 'Contoh: Klinik Kesihatan Medong';
-            state.placeholder = scope === 'NATIONAL' ? 'Optional untuk skop kebangsaan' : 'Contoh: Sarawak';
+            facility.placeholder = scope === 'NATIONAL' ? '{% t "Optional for national scope" "Optional untuk skop kebangsaan" %}' : '{% t "Example: Medong Health Clinic" "Contoh: Klinik Kesihatan Medong" %}';
+            state.placeholder = scope === 'NATIONAL' ? '{% t "Optional for national scope" "Optional untuk skop kebangsaan" %}' : '{% t "Example: Sarawak" "Contoh: Sarawak" %}';
         }
 
         function updateRoleFields(prefix) {
@@ -509,5 +528,6 @@
             }
         }
     </script>
+    {% include 'dashboard/components/_i18n_runtime.html' %}
 </body>
 </html>

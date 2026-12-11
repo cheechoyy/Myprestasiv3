@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 <div class="perf-grid" style="display: grid; grid-template-columns: 280px 1fr 1fr; gap: 20px;">
 
     <!-- UPDATE TRACKER (10 MODUL MEREGANG SEPENUHNYA TANPA SCROLLBAR) -->
@@ -9,13 +9,13 @@
                     <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                         <svg style="width: 16px; height: 16px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                     </div>
-                    <h3 style="color:#150a35; margin:0; font-size:13.5px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase;">Update Tracker</h3>
+                    <h3 style="color:#150a35; margin:0; font-size:13.5px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase;">{% t "Update Tracker" %}</h3>
                 </div>
                 <span style="font-size: 11px; font-weight: 900; background: {% if completed_modules_count >= 8 %}#d1fae5; color: #16a34a; border: 1px solid #bbf7d0;{% else %}#fef3c7; color: #d97706; border: 1px solid #fde68a;{% endif %} padding: 3px 9px; border-radius: 12px;">
                     {{ completed_modules_count }}/10 Active
                 </span>
             </div>
-            <p style="font-size:11.5px; color:#6f628b; font-weight: 600; margin-top:2px; margin-bottom: 12px;">Status penyelarasan 10 sub-modul pegawai</p>
+            <p style="font-size:11.5px; color:#6f628b; font-weight: 600; margin-top:2px; margin-bottom: 12px;">{% t "Coordination status of the officer's 10 sub-modules" %}</p>
 
             <!-- CONTAINER DIBUKA SEPENUHNYA (MAX-HEIGHT: NONE & OVERFLOW: VISIBLE) -->
             <div class="timeline-container" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; max-height: none !important; overflow: visible !important; padding-right: 0; padding-top: 2px; padding-bottom: 2px;">
@@ -173,7 +173,7 @@
                     {% if cusum_state == 'IN_CONTROL' and cusum_late_count == 0 and cusum_pending_count == 0 %}
                         ● {{ cusum_state_label }}
                     {% elif cusum_state == 'IN_CONTROL' %}
-                        ● Perlu Perhatian
+                        ● {% t "Needs Attention" "Perlu Perhatian" %}
                     {% else %}
                         ● {{ cusum_state_label }}
                     {% endif %}
@@ -475,7 +475,7 @@
                 </div>
                 <div>
                     <h3 style="color:#150a35; margin:0; font-size:13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">Training &amp; Mentorship Trajectory ({{ mentorship_profile.year }})</h3>
-                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #6f628b; font-weight: 600;">Sasaran Tahunan: 10.0 Jam Bimbingan Disahkan HOD &bull; Pelatih Individu: {{ mentorship_profile.individual_trainees_count|default:0 }}</p>
+                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #6f628b; font-weight: 600;">{% t "Annual Target: 10.0 HOD Verified Mentoring Hours • Individual Trainees:" "Sasaran Tahunan: 10.0 Jam Bimbingan Disahkan HOD • Pelatih Individu:" %} {{ mentorship_profile.individual_trainees_count|default:0 }}</p>
                 </div>
             </div>
 
@@ -486,12 +486,12 @@
 
         <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 800; color: #150a35; margin-bottom: 6px;">
             <span>
-                Disahkan HOD: <b style="color: #16a34a;">{{ mentorship_profile.verified_hours|default:0|floatformat:1 }} Jam</b>
+                Disahkan HOD: <b style="color: #16a34a;">{{ mentorship_profile.verified_hours|default:0|floatformat:1 }} {% t "Hours" %}</b>
                 {% if mentorship_profile.pending_hours > 0 %}
-                    &bull; Menunggu Sah: <b style="color: #d97706;">+{{ mentorship_profile.pending_hours|floatformat:1 }} Jam</b>
+                    &bull; Menunggu Sah: <b style="color: #d97706;">+{{ mentorship_profile.pending_hours|floatformat:1 }} {% t "Hours" %}</b>
                 {% endif %}
             </span>
-            <span style="color: #6d3ec4;">{{ mentorship_profile.verified_pct|default:0 }}% / 10.0 Jam</span>
+            <span style="color: #6d3ec4;">{{ mentorship_profile.verified_pct|default:0 }}% / 10.0 {% t "Hours" %}</span>
         </div>
 
         <!-- PROGRESS BAR TRAJECTORY (VERIFIED HIJAU + PENDING AMBER) -->

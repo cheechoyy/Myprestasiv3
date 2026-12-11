@@ -9,9 +9,11 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.landing_page_view, name='home'),
     path('login/', views.login_view, name='login'),
+    path('language/set/', views.set_language_view, name='set_language'),
     
     # --- TAMBAH BARIS INI UNTUK HPU ADMIN ---
     path('hpu-portal/', views.hpu_dashboard, name='hpu_dashboard'),
+    path('audit-portal/', views.auditor_dashboard, name='audit_dashboard'),
     
     path('staff/', views.staff_dashboard_view, name='staff_dashboard'), 
     path('hod-portal/', views.hod_dashboard, name='hod_dashboard'),

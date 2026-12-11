@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 from datetime import date, datetime, timedelta
@@ -11,7 +12,7 @@ from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -3382,6 +3383,9 @@ class StaffCusumPerformanceCardTests(TestCase):
 
     def test_in_control_with_late_and_pending_notes_is_not_green(self):
         self._snapshot(metadata={'late_count': 1, 'pending_count': 2})
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
 
         response = self.client.get(self.url)
         card = self._cusum_card(response)
@@ -3390,6 +3394,7 @@ class StaffCusumPerformanceCardTests(TestCase):
         self.assertEqual(response.context['cusum_late_count'], 1)
         self.assertEqual(response.context['cusum_pending_count'], 2)
         self.assertIn('Perlu Perhatian', card)
+        self.assertNotIn('Needs Attention', card)
         self.assertIn('Anda ada <b>1</b> nota lewat SLA 4 jam.', card)
         self.assertIn('nota masih belum ditandatangani.', card)
         self.assertIn('background: #d97706; width:', card)
@@ -3726,6 +3731,10 @@ class HODDashboardDynamicDataTests(TestCase):
                 event_date=self.today,
                 status='APPROVED',
             )
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
 
         response = self.client.get(
             reverse('cts_module') + '?tab=Knowledge'
@@ -4367,3 +4376,269 @@ class HODDashboardDynamicDataTests(TestCase):
         self.assertEqual(resp_hod.status_code, 200)
         self.assertContains(resp_hod, 'Department Kudos Leaderboard')
         self.assertEqual(resp_hod.context['kudos_leaderboard'][0]['username'], 'live_a')
+
+
+class LanguagePreferenceTests(TestCase):
+    """English and Bahasa Melayu must share one session-backed setting."""
+
+    def setUp(self):
+        self.staff = User.objects.create_user(
+            username='lang_staff', first_name='Language', last_name='Staff'
+        )
+        UserProfile.objects.create(
+            user=self.staff, role='STAFF', department='FMS'
+        )
+        self.hod = User.objects.create_user(
+            username='lang_hod', first_name='Language', last_name='Hod'
+        )
+        UserProfile.objects.create(
+            user=self.hod,
+            role='HOD',
+            department='FMS',
+            hod_scope='NATIONAL',
+        )
+        self.hpu = User.objects.create_user(username='lang_hpu')
+        UserProfile.objects.create(
+            user=self.hpu, role='HPU_ADMIN', department='HQ'
+        )
+        self.auditor = User.objects.create_user(username='lang_auditor')
+        UserProfile.objects.create(
+            user=self.auditor, role='AUDITOR', department='HQ'
+        )
+
+    def _login_hpu(self):
+        self.client.force_login(self.hpu)
+        session = self.client.session
+        session['role'] = 'admin_hpu'
+        session.save()
+
+    def test_hod_system_settings_normalises_legacy_label_to_malay(self):
+        self.client.force_login(self.hod)
+
+        response = self.client.post(
+            reverse('hod_dashboard'),
+            {
+                'form_type': 'system_settings',
+                'language': 'Bahasa Melayu',
+                'timezone': 'Asia/Kuala_Lumpur (MYT +08:00)',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session['language'], 'ms')
+
+        page = self.client.get(reverse('hod_dashboard'), {'section': 'Settings'})
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['current_lang'], 'ms')
+        self.assertTrue(page.context['is_bm'])
+        self.assertEqual(page.headers['Content-Language'], 'ms')
+        self.assertContains(page, 'Tetapan Sistem')
+        self.assertContains(page, 'Simpan Keutamaan')
+        self.assertContains(page, '<option value="ms" selected>')
+        self.assertNotContains(page, 'English (UK)')
+
+    def test_staff_system_settings_normalises_english_label_and_persists(self):
+        self.client.force_login(self.staff)
+
+        response = self.client.post(
+            reverse('staff_dashboard'),
+            {
+                'form_type': 'system_settings',
+                'language': 'English (UK)',
+                'timezone': 'Asia/Kuala_Lumpur (MYT +08:00)',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session['language'], 'en')
+
+        page = self.client.get(reverse('staff_dashboard'), {'section': 'Settings'})
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['current_lang'], 'en')
+        self.assertFalse(page.context['is_bm'])
+        self.assertContains(page, 'System Settings')
+        self.assertContains(page, 'Save Preferences')
+        self.assertContains(page, '<option value="en" selected>')
+        self.assertNotContains(page, 'Tetapan Sistem')
+        self.assertNotContains(page, 'Simpan Keutamaan')
+
+    def test_hpu_system_settings_switches_the_whole_portal_to_malay(self):
+        self._login_hpu()
+
+        response = self.client.post(
+            reverse('hpu_dashboard'),
+            {
+                'form_type': 'system_settings',
+                'language': 'Bahasa Melayu',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session['language'], 'ms')
+
+        page = self.client.get(reverse('hpu_dashboard'))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['current_lang'], 'ms')
+        self.assertContains(page, 'Tetapan Sistem')
+        self.assertContains(page, 'Pengurusan Pengguna')
+        self.assertContains(page, '<option value="ms" selected>')
+        self.assertNotContains(page, 'English (UK)')
+
+    def test_auditor_portal_uses_same_language_setting(self):
+        self.client.force_login(self.auditor)
+
+        page = self.client.get(reverse('audit_dashboard'))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['current_lang'], 'en')
+        self.assertContains(page, 'Quality Auditor Portal')
+
+        response = self.client.post(
+            reverse('audit_dashboard'),
+            {
+                'form_type': 'system_settings',
+                'language': 'Bahasa Melayu',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session['language'], 'ms')
+
+        page = self.client.get(reverse('audit_dashboard'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Portal Audit Kualiti')
+        self.assertContains(page, 'Tetapan Sistem')
+        self.assertContains(page, '<option value="ms" selected>')
+        self.assertNotContains(page, 'English (UK)')
+
+    def test_public_language_switch_updates_landing_page_and_session(self):
+        response = self.client.post(
+            reverse('set_language'),
+            {'language': 'ms', 'next': reverse('home')},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session['language'], 'ms')
+
+        page = self.client.get(reverse('home'))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['current_lang'], 'ms')
+        self.assertContains(page, 'lang="ms"')
+        self.assertContains(page, 'data-lang="ms"')
+        self.assertContains(page, 'Terokai MyPrestasi')
+
+    def test_language_preference_survives_logout(self):
+        self.client.force_login(self.staff)
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+
+        response = self.client.get(reverse('logout'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session['language'], 'ms')
+
+    def test_login_defaults_to_english_and_exposes_only_two_languages(self):
+        page = self.client.get(reverse('login'))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context['current_lang'], 'en')
+        self.assertEqual(
+            list(page.context['language_options']),
+            [('en', 'English'), ('ms', 'Bahasa Melayu')],
+        )
+        self.assertContains(page, 'Sign in to MyPrestasi')
+        self.assertContains(page, 'value="en"')
+        self.assertContains(page, 'value="ms"')
+        self.assertNotContains(page, 'English (UK)')
+
+
+class TranslationCatalogueMarkerTests(SimpleTestCase):
+    """Dynamic catalogue entries must survive the browser substitution pass."""
+
+    MARKER = '{#}'
+
+    def test_dynamic_entries_keep_number_markers_consistent(self):
+        from .i18n_catalog import LEGACY_MS_TO_EN, UI_TRANSLATIONS
+
+        pairs = dict(UI_TRANSLATIONS)
+        pairs.update(LEGACY_MS_TO_EN)
+        dynamic = {
+            source: target
+            for source, target in pairs.items()
+            if self.MARKER in source or self.MARKER in target
+        }
+
+        self.assertTrue(dynamic)
+        for source, target in dynamic.items():
+            with self.subTest(source=source):
+                self.assertIn(self.MARKER, source)
+                self.assertIn(self.MARKER, target)
+                self.assertEqual(source.count(self.MARKER), target.count(self.MARKER))
+                # A literal digit can never match a marker normalised sentence.
+                self.assertNotRegex(source, r'\d')
+                self.assertNotRegex(target, r'\d')
+
+    def test_browser_runtime_normalises_numbers_before_lookup(self):
+        import pathlib
+
+        runtime = (
+            pathlib.Path(__file__).resolve().parent.parent
+            / 'static'
+            / 'js'
+            / 'i18n.js'
+        ).read_text(encoding='utf-8')
+
+        self.assertIn("var NUMBER_MARKER = '{#}';", runtime)
+        self.assertIn('translateNumbered', runtime)
+
+
+class DynamicSentenceTranslationTests(TestCase):
+    """Sentences with live counts or years still reach the catalogue."""
+
+    MARKER = '{#}'
+    NUMBER_PATTERN = re.compile(r'\d+(?:[.,]\d+)*')
+
+    def setUp(self):
+        self.staff = User.objects.create_user(
+            username='dyn_staff', first_name='Dynamic', last_name='Staff'
+        )
+        UserProfile.objects.create(
+            user=self.staff, role='STAFF', department='FMS'
+        )
+
+    def _normalise(self, text):
+        return self.NUMBER_PATTERN.sub(self.MARKER, text)
+
+    def _assert_translatable(self, text):
+        from .i18n import translation_catalog
+
+        catalog = translation_catalog('en')
+        self.assertTrue(
+            text in catalog or self._normalise(text) in catalog,
+            msg=f'No English counterpart in the catalogue: {text}',
+        )
+
+    def test_mentorship_empty_state_message_is_translatable(self):
+        from .services import get_mentorship_trajectory_profile
+
+        profile = get_mentorship_trajectory_profile(self.staff)
+
+        self.assertEqual(profile['status'], 'NO_DATA')
+        self._assert_translatable(profile['coaching_msg'])
+
+    def test_innovation_empty_state_message_is_translatable(self):
+        from .services import get_innovation_milestone_profile
+
+        profile = get_innovation_milestone_profile(self.staff)
+
+        self.assertFalse(profile['has_data'])
+        self._assert_translatable(profile['coaching_msg'])
+
+    def test_hod_scorecard_badges_and_hints_are_translatable(self):
+        cards, _summaries = _build_hod_module_scorecards([self.staff])
+
+        self.assertTrue(cards)
+        for card in cards:
+            with self.subTest(key=card['key']):
+                self._assert_translatable(card['badge_label'])
+                self._assert_translatable(card['hint'])

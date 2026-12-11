@@ -1,10 +1,10 @@
-{% load static %}
+{% load static i18n_extras %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>Create Account - MyPrestasi</title>
+    <title>{% t "Create Account - MyPrestasi" %}</title>
     
     <!-- Fonts & Tailwind CSS CDN -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -82,16 +82,16 @@
             <div class="relative z-10 my-auto py-8">
                 <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-800/70 border border-brand-500/30 text-brand-200 text-xs font-bold tracking-widest uppercase mb-5 backdrop-blur-md">
                     <span class="w-2 h-2 rounded-full bg-brand-400 animate-pulse"></span>
-                    MOH Personnel Enrollment
+                    {% t "MOH Personnel Enrollment" %}
                 </div>
 
                 <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight mb-4">
-                    Empowering Clinical <br>
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-brand-200 to-white">Excellence & Growth.</span>
+                    {% t "Empowering Clinical" %} <br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-300 via-brand-200 to-white">{% t "Excellence & Growth." %}</span>
                 </h1>
                 
                 <p class="text-brand-200/80 text-sm sm:text-base font-medium max-w-lg mb-8 leading-relaxed">
-                    Join the national performance ecosystem built to recognize, track, and elevate medical personnel across Malaysian healthcare facilities.
+                    {% t "Join the national performance ecosystem built to recognize, track, and elevate medical personnel across Malaysian healthcare facilities." %}
                 </p>
 
                 <!-- Poin-Poin Manfaat Sistem (Memanfaatkan Ruang Kosong) -->
@@ -101,9 +101,9 @@
                             <div class="w-8 h-8 rounded-lg bg-brand-600/30 flex items-center justify-center text-brand-300">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                             </div>
-                            <span class="font-bold text-sm text-white">Verified Appraisals</span>
+                            <span class="font-bold text-sm text-white">{% t "Verified Appraisals" %}</span>
                         </div>
-                        <p class="text-xs text-brand-300/70">Structured CUSUM audits and automated 3-Pillar competency evaluations.</p>
+                        <p class="text-xs text-brand-300/70">{% t "Structured CUSUM audits and automated 3-Pillar competency evaluations." %}</p>
                     </div>
 
                     <div class="bg-brand-900/40 border border-brand-700/40 rounded-xl p-4 backdrop-blur-sm">
@@ -111,29 +111,32 @@
                             <div class="w-8 h-8 rounded-lg bg-brand-600/30 flex items-center justify-center text-brand-300">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                             </div>
-                            <span class="font-bold text-sm text-white">Fast-Track Tracking</span>
+                            <span class="font-bold text-sm text-white">{% t "Fast-Track Tracking" %}</span>
                         </div>
-                        <p class="text-xs text-brand-300/70">Instant visibility on Promotion Readiness Index (PRI) metrics.</p>
+                        <p class="text-xs text-brand-300/70">{% t "Instant visibility on Promotion Readiness Index (PRI) metrics." %}</p>
                     </div>
                 </div>
             </div>
 
             <!-- Footer Kiri -->
             <div class="relative z-10 pt-4 border-t border-brand-800/60 text-xs text-brand-300/60 flex items-center justify-between">
-                <span>Health Performance Unit (HPU)</span>
-                <span>Ministry of Health Malaysia</span>
+                <span>{% t "Health Performance Unit (HPU)" %}</span>
+                <span>{% t "Ministry of Health Malaysia" %}</span>
             </div>
         </div>
 
         <!-- PANEL KANAN: FORMULIR REGISTRASI TERSTRUKTUR -->
         <div class="w-full lg:w-[55%] bg-slate-50/50 p-6 sm:p-10 lg:p-14 flex flex-col justify-center min-h-[65vh] lg:min-h-screen overflow-y-auto custom-scrollbar">
+            <div class="w-full max-w-xl mx-auto mb-4 flex justify-end">
+                {% include 'dashboard/components/_language_switcher.html' with language_switch_id='register' %}
+            </div>
             
             <div class="w-full max-w-xl mx-auto my-auto bg-white p-8 sm:p-10 rounded-3xl border border-brand-100 shadow-xl shadow-brand-950/5">
                 
                 <!-- Judul Form -->
                 <div class="mb-8">
-                    <h2 class="text-2xl sm:text-3xl font-black text-brand-900 tracking-tight mb-2">Create Personnel Account</h2>
-                    <p class="text-slate-500 text-sm font-medium">Please enter your verified clinical credentials to access your designated portal.</p>
+                    <h2 class="text-2xl sm:text-3xl font-black text-brand-900 tracking-tight mb-2">{% t "Create Personnel Account" %}</h2>
+                    <p class="text-slate-500 text-sm font-medium">{% t "Please enter your verified clinical credentials to access your designated portal." %}</p>
                 </div>
 
                 {% if messages %}
@@ -154,11 +157,11 @@
                     <!-- Nama Lengkap (First & Last Name) -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">First Name <span class="text-brand-600">*</span></label>
+                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "First Name" %} <span class="text-brand-600">*</span></label>
                             <input type="text" name="first_name" placeholder="e.g. Sarah" required class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all placeholder:text-slate-400">
                         </div>
                         <div>
-                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">Last Name <span class="text-brand-600">*</span></label>
+                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "Last Name" %} <span class="text-brand-600">*</span></label>
                             <input type="text" name="last_name" placeholder="e.g. Abdullah" required class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all placeholder:text-slate-400">
                         </div>
                     </div>
@@ -166,18 +169,18 @@
                     <!-- User ID / IC & Email -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">User ID / IC Number <span class="text-brand-600">*</span></label>
+                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "User ID / IC Number" %} <span class="text-brand-600">*</span></label>
                             <input type="text" name="username" placeholder="e.g. 920412015432" required class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all placeholder:text-slate-400">
                         </div>
                         <div>
-                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">Official Email <span class="text-brand-600">*</span></label>
+                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "Official Email" %} <span class="text-brand-600">*</span></label>
                             <input type="email" name="email" placeholder="e.g. sarah@moh.gov.my" required class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all placeholder:text-slate-400">
                         </div>
                     </div>
 
                     <!-- Department Selection -->
                     <div>
-                        <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">Clinical Department / Specialty <span class="text-brand-600">*</span></label>
+                        <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "Clinical Department / Specialty" %} <span class="text-brand-600">*</span></label>
                         <div class="relative">
                             <select name="department" required class="w-full appearance-none px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all cursor-pointer">
                                 <option value="FMS">Family Medicine Specialist (FMS)</option>
@@ -194,11 +197,11 @@
                     <!-- Password Fields -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">Password <span class="text-brand-600">*</span></label>
+                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "Password" %} <span class="text-brand-600">*</span></label>
                             <input type="password" name="password" placeholder="••••••••" required class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all placeholder:text-slate-400">
                         </div>
                         <div>
-                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">Confirm Password <span class="text-brand-600">*</span></label>
+                            <label class="block text-xs font-black text-brand-900 uppercase tracking-wider mb-2">{% t "Confirm Password" %} <span class="text-brand-600">*</span></label>
                             <input type="password" name="confirm_password" placeholder="••••••••" required class="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-600 focus:bg-white transition-all placeholder:text-slate-400">
                         </div>
                     </div>
@@ -206,7 +209,7 @@
                     <!-- Submit Button -->
                     <div class="pt-3">
                         <button type="submit" class="w-full flex justify-center items-center gap-2.5 bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500 hover:from-brand-800 hover:to-brand-600 text-white font-extrabold py-4 px-6 rounded-xl shadow-lg shadow-brand-700/25 hover:shadow-brand-700/40 hover:-translate-y-0.5 transition-all duration-200 text-sm tracking-wide">
-                            REGISTER ACCOUNT
+                            {% t "REGISTER ACCOUNT" %}
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                         </button>
                     </div>
@@ -214,8 +217,8 @@
                     <!-- Login Link -->
                     <div class="text-center pt-2">
                         <p class="text-xs sm:text-sm font-semibold text-slate-500">
-                            Already registered? 
-                            <a href="{% url 'login' %}" class="font-extrabold text-brand-600 hover:text-brand-800 transition-colors ml-1 underline decoration-brand-300 underline-offset-4">Sign in to your portal</a>
+                            {% t "Already registered?" %}
+                            <a href="{% url 'login' %}" class="font-extrabold text-brand-600 hover:text-brand-800 transition-colors ml-1 underline decoration-brand-300 underline-offset-4">{% t "Sign in to your portal" %}</a>
                         </p>
                     </div>
                 </form>
@@ -231,5 +234,6 @@
 
     </div>
 
+    {% include 'dashboard/components/_i18n_runtime.html' %}
 </body>
 </html>

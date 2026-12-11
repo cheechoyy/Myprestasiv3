@@ -1,0 +1,107 @@
+{% load static i18n_extras %}
+<!DOCTYPE html>
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}" {% if request.session.dark_mode %}class="dark"{% endif %}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% t "Quality Auditor Portal" %} - MyPrestasi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#f3edff', 100: '#e7dff2', 200: '#d8c7f4',
+                            500: '#8554d4', 600: '#6d3ec4', 700: '#5528a6',
+                            900: '#150a35', 950: '#0d0522'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 min-h-screen antialiased m-0">
+    <header class="bg-brand-950 text-white px-6 lg:px-12 py-5 shadow-xl">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center font-black">QA</div>
+                <div>
+                    <h1 class="text-xl font-black tracking-tight">{% t "Quality Auditor Portal" %}</h1>
+                    <p class="text-[11px] text-brand-200 font-bold uppercase tracking-widest">{% t "Read-only quality audit access." %}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                {% include 'dashboard/components/_language_switcher.html' with language_switch_id='auditor' %}
+                <a href="{% url 'logout' %}" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition-colors">{% t "Logout" %}</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 lg:px-12 py-10">
+        {% if messages %}
+            <div class="mb-6 space-y-2">
+                {% for message in messages %}
+                    <div class="px-5 py-4 rounded-xl text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="mb-8">
+            <h2 class="text-3xl font-black text-brand-900 tracking-tight mb-2">{% t "Audit Overview" %}</h2>
+            <p class="text-slate-500 text-sm font-medium">{% t "No patient data is displayed on this page." %}</p>
+        </div>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 mb-10">
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">{% t "Total Staff" %}</p>
+                <p class="text-4xl font-black text-brand-700">{{ audit_staff_count }}</p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">{% t "HODs" %}</p>
+                <p class="text-4xl font-black text-brand-700">{{ audit_hod_count }}</p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">{% t "Pending CPD" %}</p>
+                <p class="text-4xl font-black text-amber-600">{{ audit_pending_cpd_count }}</p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">{% t "Verified CPD" %}</p>
+                <p class="text-4xl font-black text-emerald-600">{{ audit_verified_cpd_count }}</p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">{% t "Pending Documentation" %}</p>
+                <p class="text-4xl font-black text-amber-600">{{ audit_pending_documentation_count }}</p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">{% t "Verified Procedures" %}</p>
+                <p class="text-4xl font-black text-emerald-600">{{ audit_verified_procedure_count }}</p>
+            </article>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl">
+            <h3 class="text-lg font-black text-brand-900 mb-1">{% t "System Settings" %}</h3>
+            <p class="text-sm text-slate-500 mb-5">{% t "Manage your MyPrestasi environment preferences." %}</p>
+            <form method="POST" class="flex flex-col sm:flex-row sm:items-end gap-4">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="system_settings">
+                <div class="flex-1">
+                    <label for="auditor-language" class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">{% t "Language" %}</label>
+                    <select id="auditor-language" name="language" class="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 focus:border-brand-600 focus:outline-none">
+                        <option value="en" {% if current_lang == 'en' %}selected{% endif %}>English</option>
+                        <option value="ms" {% if current_lang == 'ms' %}selected{% endif %}>Bahasa Melayu</option>
+                    </select>
+                </div>
+                <button type="submit" class="rounded-xl bg-brand-700 hover:bg-brand-900 px-6 py-3.5 text-sm font-black text-white shadow-lg transition-colors">{% t "Save Preferences" %}</button>
+            </form>
+        </section>
+
+        <p class="text-xs text-slate-400 font-semibold mt-10">Copyright &copy; 2026 MyPrestasi KKM | {% t "Health Performance Unit (HPU)" %}</p>
+    </main>
+
+    {% include 'dashboard/components/_i18n_runtime.html' %}
+</body>
+</html>

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 
 <style>
     .hod-command-card {
@@ -197,14 +197,14 @@
             <div>
                 <h1 style="margin: 0 0 8px 0; font-size: 21px; font-weight: 900; color: #150a35; letter-spacing: -0.3px;">
                     {% if dept == 'FMS' %}
-                        Family Medicine Specialist (FMS)
+                        {% t "Family Medicine Specialist (FMS)" %}
                     {% else %}
-                        Cardiothoracic Surgery (CTS)
+                        {% t "Cardiothoracic Surgery (CTS)" %}
                     {% endif %}
                 </h1>
 
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <span style="font-size: 12px; font-weight: 700; color: #6f628b;">Scope:</span>
+                    <span style="font-size: 12px; font-weight: 700; color: #6f628b;">{% t "Scope:" %}</span>
 
                     {% if is_state_locked or is_facility_locked %}
                         <input type="hidden" name="state" value="{{ pilihan_negeri }}">
@@ -233,13 +233,13 @@
             <!-- Kanan: Pemilih Pegawai Utama (Select Staff) -->
             <div class="hod-staff-picker-box">
                 <label style="display: block; font-size: 10.5px; font-weight: 800; color: #6f628b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;">
-                    Select Staff Under Evaluation
+                    {% t "Select Staff Under Evaluation" %}
                 </label>
                 <select name="officer" class="hod-staff-picker-select" onchange="this.form.submit()">
                     {% for doc in senarai_doktor %}
                         <option value="{{ doc }}" {% if doc == pilihan_doktor %}selected{% endif %}>{{ doc }}</option>
                     {% empty %}
-                        <option value="Tiada Pegawai" selected>Tiada Pegawai</option>
+                        <option value="{% t 'No Officer' %}" selected>{% t "No Officer" %}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -250,15 +250,15 @@
 <!-- 2. SEGMENTED PILLAR SWITCHER (3 CORE PILLARS + LIVE ALERT COUNTS) -->
 <div class="hod-pillar-bar">
     <a href="{% url 'cts_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}" class="hod-pillar-tab {% if sub_module == 'Clinical' %}active{% endif %}">
-        <span>Clinical Excellence</span>
+        <span>{% t "Clinical Excellence" %}</span>
         {% if hod_pillar_alerts.Clinical > 0 %}<span class="hod-pillar-count">{{ hod_pillar_alerts.Clinical }}</span>{% endif %}
     </a>
     <a href="{% url 'operational_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}" class="hod-pillar-tab {% if sub_module == 'Operational' %}active{% endif %}">
-        <span>Operational</span>
+        <span>{% t "Operational" %}</span>
         {% if hod_pillar_alerts.Operational > 0 %}<span class="hod-pillar-count">{{ hod_pillar_alerts.Operational }}</span>{% endif %}
     </a>
     <a href="{% url 'interpersonal_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}" class="hod-pillar-tab {% if sub_module == 'Interpersonal' %}active{% endif %}">
-        <span>Interpersonal Excellence</span>
+        <span>{% t "Interpersonal Excellence" %}</span>
         {% if hod_pillar_alerts.Interpersonal > 0 %}<span class="hod-pillar-count">{{ hod_pillar_alerts.Interpersonal }}</span>{% endif %}
     </a>
 </div>

@@ -1,0 +1,23 @@
+{% load i18n_extras %}
+<form method="post" action="{% url 'set_language' %}" class="language-switcher" style="display:inline-flex; align-items:center; gap:6px; margin:0;">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <label for="language-switcher-{{ language_switch_id|default:'main' }}" class="sr-only" style="position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;">
+        {% t "Language" %}
+    </label>
+    <select
+        id="language-switcher-{{ language_switch_id|default:'main' }}"
+        name="language"
+        aria-label="{% t 'Language' %}"
+        onchange="this.form.submit()"
+        style="border:1px solid rgba(109,62,196,0.35); border-radius:999px; padding:7px 11px; font-family:'Inter',sans-serif; font-size:12px; font-weight:800; background:#ffffff; color:#150a35; cursor:pointer;"
+    >
+        <option value="en" {% if current_lang == 'en' %}selected{% endif %}>English</option>
+        <option value="ms" {% if current_lang == 'ms' %}selected{% endif %}>Bahasa Melayu</option>
+    </select>
+    <noscript>
+        <button type="submit" style="border:0; border-radius:999px; padding:7px 11px; font-family:'Inter',sans-serif; font-size:12px; font-weight:800; background:#6d3ec4; color:#fff; cursor:pointer;">
+            {% t "Apply" %}
+        </button>
+    </noscript>
+</form>

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 <div class="clinical-page">
 <!-- MODERN FLOATING OFFICER PROFILE BANNER (NO LEFT BORDER) -->
             <div style="background: white; border: 1px solid #d8c7f4; padding: 12px 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(21, 10, 53, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
@@ -51,7 +51,7 @@
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; border-bottom: 2px solid #e7dff2; padding-bottom: 12px;">
                     <div>
                         <h3 id="clinDeliveryHeading" style="color:#150a35; margin:0; font-size:16px; font-weight: 800;">Clinical Delivery &amp; Patient Cohort</h3>
-                        <p style="margin: 2px 0 0 0; color: #6f628b; font-size: 11.5px; font-weight: 500;">Daftar kes baharu, pantau trend HbA1c kohort pesakit, atau semak sejarah rekod.</p>
+                        <p style="margin: 2px 0 0 0; color: #6f628b; font-size: 11.5px; font-weight: 500;">{% t "Register a new case, monitor patient cohort HbA1c trends, or review record history." %}</p>
                     </div>
 
                     <div style="display: inline-flex; background: #f3edff; padding: 4px; border-radius: 10px; border: 1px solid #d8c7f4; gap: 4px; flex-wrap: wrap;">
@@ -113,7 +113,7 @@
                         </div>
 
                         <div style="background:#f3edff; border:1px solid #e7dff2; border-left:4px solid #6d3ec4; padding:12px 15px; border-radius:8px; margin-bottom:15px; font-size:12px; color:#150a35;">
-                            <b>Privasi Pesakit:</b> Nama, MRN/IC dan tarikh lahir tidak dikumpul. Rekod klinikal disimpan tanpa pautan identiti; <code>patient_ref</code> kekal kosong kerana tiada ID pesakit diminta. Butiran klinikal lanjutan (komorbiditi, LVEF, bacaan lab) kini disimpan dalam rekod prosedur.
+                            <b>{% t "Patient Privacy:" %}</b> {% t "Names, MRN/IC and dates of birth are not collected. Clinical records are stored without an identity link; patient_ref remains empty because no patient ID is requested. Extended clinical details (comorbidities, LVEF, lab readings) are now stored in the procedure record." %}
                         </div>
 
                         <h4 style="background: #e7dff2; color: #150a35; padding: 10px 15px; border-radius: 6px; margin-top: 30px; margin-bottom: 15px; font-size: 13px;">SECTION 2 : CARDIAC & MEDICAL HISTORY</h4>
@@ -626,7 +626,7 @@
                                 {% empty %}
                                 <tr>
                                     <td colspan="6" style="text-align: center; padding: 28px; color: #6f628b; font-style: italic;">
-                                        Tiada rekod klinikal ditemui lagi. Klik <b>+ New Entry</b> untuk mendaftarkan kes pertama anda.
+                                        {% t "No clinical records found yet. Click + New Entry to register your first case." %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -683,7 +683,7 @@
 
                 {% if cpd_legacy_count %}
                 <div style="background:#fff7ed; border:1px solid #fed7aa; border-left:4px solid #ea580c; color:#9a3412; border-radius:10px; padding:12px 15px; margin-bottom:18px; font-size:12px; font-weight:700;">
-                    ⚠️ {{ cpd_legacy_count }} rekod legacy tanpa domain KKM dikesan. Rekod ini dipaparkan sebagai <b>Legacy — Not Counted</b> dan tidak dimasukkan ke dalam skor CPD.
+                    ⚠️ {{ cpd_legacy_count }} {% t "legacy records without a KKM domain detected. These records are displayed as" "rekod legacy tanpa domain KKM dikesan. Rekod ini dipaparkan sebagai" %} <b>Legacy — Not Counted</b> {% t "and are excluded from the CPD score." "dan tidak dimasukkan ke dalam skor CPD." %}
                 </div>
                 {% endif %}
 
@@ -736,7 +736,7 @@
                                     <option value="{{ code }}">{{ label }}{% if code == 'CHILD_ADOLESCENT' or code == 'GERIATRIC_PALLIATIVE' or code == 'MENTAL_HEALTH' or code == 'WOMENS_HEALTH' %} — Rare (1.5x){% endif %}</option>
                                     {% endfor %}
                                 </select>
-                                <div style="font-size:10.5px; color:#6f628b; margin-top:4px;">Rare domains diberi pemberat 1.5x pada liputan, bukan pada mata.</div>
+                                <div style="font-size:10.5px; color:#6f628b; margin-top:4px;">{% t "Rare domains are weighted 1.5x on coverage, not points." %}</div>
                             </div>
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-weight:700;">Sub Category (Duration) <span style="color:red;">*</span></label>
@@ -762,12 +762,12 @@
                             <div>
                                 <div style="font-size:10.5px; color:#6d3ec4; font-weight:800; text-transform:uppercase;">Auto-Calculated Preview</div>
                                 <div style="font-size:13px; color:#150a35; margin-top:3px;">
-                                    <b id="cpdPreviewPoints" style="font-size:20px;">0</b> mata
+                                    <b id="cpdPreviewPoints" style="font-size:20px;">0</b> {% t "points" %}
                                     &bull; <span id="cpdPreviewDomain">No domain selected</span>
                                 </div>
                             </div>
                             <div style="font-size:11px; color:#6f628b; max-width:320px;">
-                                Mata dikira oleh backend. Skor radar CPD = <b>60% mata + 40% liputan domain</b>.
+                                {% t "Points are calculated by the backend. CPD radar score = 60% points + 40% domain coverage." %}
                             </div>
                         </div>
 
@@ -779,7 +779,7 @@
                         <div style="margin-bottom: 15px;">
                             <label style="margin-top:0;">Upload Certificate (Proof of Attendance)</label>
                             <input type="file" name="proof" accept=".pdf,.jpg,.jpeg,.png" style="background:white; border: 1px dashed #6f628b; padding: 10px; cursor: pointer; border-radius:8px;">
-                            <span style="font-size:11px; color:#6d3ec4; margin-left: 10px;">PDF/JPG/PNG (Max 5MB). Sijil akan disimpan bersama rekod CPD.</span>
+                            <span style="font-size:11px; color:#6d3ec4; margin-left: 10px;">{% t "PDF/JPG/PNG (Max 5MB). The certificate will be stored with the CPD record." %}</span>
                         </div>
 
                         <button type="submit" class="submit-btn" style="margin-top: 15px; display: flex; align-items: center; justify-content: center; gap: 8px;">
@@ -1124,10 +1124,10 @@
                                 <span>⚡ Live Clinical Governance Micro-Audit</span>
                             </div>
                             <h3 style="margin: 0 0 4px 0; font-size: 17px; font-weight: 900; color: white;">
-                                Pengesahan Protokol: {{ policy_audit_trigger.case_category|default:"Clinical Case" }} ({{ policy_audit_trigger.patient_id }})
+                                {% t "Protocol Verification:" "Pengesahan Protokol:" %} {{ policy_audit_trigger.case_category|default:"Clinical Case" }} ({{ policy_audit_trigger.patient_id }})
                             </h3>
                             <p style="margin: 0; font-size: 12px; color: rgba(255,255,255,0.85);">
-                                5 soalan rawak dipilih. Borang akan dihantar secara automatik apabila masa 2 minit tamat.
+                                {% t "5 random questions selected. The form is submitted automatically when the 2-minute timer ends." "5 soalan rawak dipilih. Borang akan dihantar secara automatik apabila masa 2 minit tamat." %}
                             </p>
                         </div>
 

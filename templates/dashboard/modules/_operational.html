@@ -1,4 +1,4 @@
-{% load static %}
+{% load static i18n_extras %}
 <div class="operational-page">
 <!-- MODERN FLOATING OFFICER PROFILE BANNER (NO LEFT BORDER) -->
             <div style="background: white; border: 1px solid #d8c7f4; padding: 12px 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(21, 10, 53, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
@@ -196,24 +196,24 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
                     <div>
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
-                            <h3 style="color:#150a35; margin:0; font-size: 16px;">Innovation & Research Portfolio</h3>
+                            <h3 style="color:#150a35; margin:0; font-size: 16px;">{% t "Innovation & Research Portfolio" %}</h3>
                         </div>
-                        <p style="color:#6d3ec4; font-size:13px; margin:0; font-weight: 500;">Log your research activities, drug trials, and publications here.</p>
+                        <p style="color:#6d3ec4; font-size:13px; margin:0; font-weight: 500;">{% t "Log your research activities, drug trials, and publications here." %}</p>
                     </div>
                     
                     <div style="background: #f3edff; border: 1px solid #e7dff2; padding: 10px 15px; border-radius: 8px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <div style="width: 10px; height: 10px; background: #16a34a; border-radius: 50%;"></div>
-                            <span style="font-size: 12px; font-weight: 700; color: #150a35;">Verified:</span>
+                            <span style="font-size: 12px; font-weight: 700; color: #150a35;">{% t "Verified" %}:</span>
                             <span style="font-size: 14px; font-weight: 900; color: #150a35;">{{ ops_verified_projects }}</span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <div style="width: 10px; height: 10px; background: #f59e0b; border-radius: 50%;"></div>
-                            <span style="font-size: 12px; font-weight: 700; color: #150a35;">Pending Verification:</span>
+                            <span style="font-size: 12px; font-weight: 700; color: #150a35;">{% t "Pending Verification" %}:</span>
                             <span style="font-size: 14px; font-weight: 900; color: #150a35;">{{ ops_pending_projects }}</span>
                         </div>
                         <div style="border-left: 2px solid #e7dff2; padding-left: 18px;">
-                            <span style="font-size: 12px; color: #6d3ec4; font-weight: bold; text-transform: uppercase;">Dept Rank:</span>
+                            <span style="font-size: 12px; color: #6d3ec4; font-weight: bold; text-transform: uppercase;">{% t "Dept Rank:" %}</span>
                             <span style="font-size: 16px; font-weight: 900; color: #150a35; margin-left: 5px;">{{ ops_dept_rank_display }}</span>
                         </div>
                     </div>
@@ -221,17 +221,17 @@
 
                 <div class="grid-4" style="margin-bottom: 15px;">
                     <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 8px; border-left: 4px solid #150a35; box-shadow: 0 2px 5px rgba(21, 10, 53, 0.02);">
-                        <div style="font-size: 11px; color: #6d3ec4; font-weight: bold; text-transform: uppercase;">Projects Logged</div>
+                        <div style="font-size: 11px; color: #6d3ec4; font-weight: bold; text-transform: uppercase;">{% t "Projects Logged" %}</div>
                         <div style="font-size: 24px; font-weight: 900; color: #150a35;">{{ ops_total_projects }}</div>
-                        <div style="font-size: 10px; color: #64748b; margin-top: 2px;">All logged records</div>
+                        <div style="font-size: 10px; color: #64748b; margin-top: 2px;">{% t "All logged records" %}</div>
                     </div>
                     <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 8px; border-left: 4px solid #6d3ec4; box-shadow: 0 2px 5px rgba(21, 10, 53, 0.02);">
-                        <div style="font-size: 11px; color: #6d3ec4; font-weight: bold; text-transform: uppercase;">Average Score</div>
+                        <div style="font-size: 11px; color: #6d3ec4; font-weight: bold; text-transform: uppercase;">{% t "Average Score" %}</div>
                         <div style="font-size: 24px; font-weight: 900; color: #6d3ec4;">{{ ops_average_score_display }}{% if ops_average_score_is_provisional %} <span style="font-size:10px; font-weight:800; background:#fffbeb; border:1px solid #fef08a; color:#d97706; padding:2px 6px; border-radius:10px; vertical-align:middle;">Provisional</span>{% endif %}</div>
-                        <div style="font-size: 10px; color: #64748b; margin-top: 2px;">{% if ops_average_score_is_provisional %}No verified project yet{% else %}Based on logged projects{% endif %}</div>
+                        <div style="font-size: 10px; color: #64748b; margin-top: 2px;">{% if ops_average_score_is_provisional %}{% t "No verified project yet" %}{% else %}{% t "Based on logged projects" %}{% endif %}</div>
                     </div>
                     <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 8px; border-left: 4px solid #16a34a; box-shadow: 0 2px 5px rgba(21, 10, 53, 0.02);">
-                        <div style="font-size: 11px; color: #15803d; font-weight: bold; text-transform: uppercase;">Verified Projects</div>
+                        <div style="font-size: 11px; color: #15803d; font-weight: bold; text-transform: uppercase;">{% t "Verified Projects" %}</div>
                         <div style="font-size: 24px; font-weight: 900; color: #16a34a;">{{ ops_verified_projects }}</div>
                         <div style="font-size: 10px; color: #64748b; margin-top: 2px;">HOD-verified records</div>
                     </div>

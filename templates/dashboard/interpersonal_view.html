@@ -1,10 +1,10 @@
-{% load static %}
+{% load static i18n_extras %}
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Interpersonal Excellence - MyPrestasi</title>
+    <title>{% t "Interpersonal Excellence - MyPrestasi" %}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <!-- WARNA CARTA: KOD WARNA SAMA DENGAN STAFF (merah -> kuning -> hijau) -->
@@ -25,24 +25,24 @@
 
         <div class="content-card" style="border-radius: 16px; padding: 20px 24px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <span style="font-size: 15px; font-weight: 900; color: #150a35;">Interpersonal Excellence Workspace</span>
+                <span style="font-size: 15px; font-weight: 900; color: #150a35;">{% t "Interpersonal" %} {% t "Excellence" %} {% t "Workspace" %}</span>
             </div>
 
             <div class="hod-underline-tabs">
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Patient" class="hod-underline-tab {% if active_tab == 'Patient' %}active{% endif %}">
-                    <span>Patient Satisfaction</span>
+                    <span>{% t "Patient Satisfaction" %}</span>
                     {% with a=hod_module_alerts.mypsq %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=EI" class="hod-underline-tab {% if active_tab == 'EI' %}active{% endif %}">
-                    <span>Stress Management</span>
+                    <span>{% t "Stress Management" %}</span>
                     {% with a=hod_module_alerts.emotional_intelligence %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Teamwork" class="hod-underline-tab {% if active_tab == 'Teamwork' %}active{% endif %}">
-                    <span>Teamwork &amp; Collaboration</span>
+                    <span>{% t "Teamwork & Collaboration" %}</span>
                     {% with a=hod_module_alerts.teamwork %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
                 <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Mentorship" class="hod-underline-tab {% if active_tab == 'Mentorship' %}active{% endif %}">
-                    <span>Training &amp; Mentorship</span>
+                    <span>{% t "Training & Mentorship" %}</span>
                     {% with a=hod_module_alerts.mentorship %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
             </div>
@@ -326,7 +326,7 @@
                                                     Trainee: {{ sess.mentee_name }}
                                                 </div>
                                                 <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{{ sess.notes|default:"Tiada catatan tambahan." }}</div>
-                                                <div style="font-size: 10px; color: #94a3b8; font-weight: 700; margin-top: 3px;">Tarikh: {{ sess.session_date|date:"d M Y" }}</div>
+                                                <div style="font-size: 10px; color: #94a3b8; font-weight: 700; margin-top: 3px;">{% t "Date:" %} {{ sess.session_date|date:"d M Y" }}</div>
                                             </div>
                                             <div style="text-align: right;">
                                                 <div style="font-size: 15px; font-weight: 900; color: #d97706;">{{ sess.duration_hours|floatformat:1 }} Hrs</div>

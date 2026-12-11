@@ -1,8 +1,8 @@
-Django==4.2.0
-djangorestframework==3.14.0
+Django==5.2.20
+djangorestframework==3.18.3
 python-decouple==3.8
-PyMySQL
-pandas
-numpy
-plotly
-folium
+PyMySQL==1.1.2
+pandas==2.3.3
+numpy==2.4.4
+plotly==6.5.2
+folium==0.20.0
