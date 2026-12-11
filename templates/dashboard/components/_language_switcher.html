@@ -1,7 +1,11 @@
 {% load i18n_extras %}
-<form method="post" action="{% url 'set_language' %}" class="language-switcher" style="display:inline-flex; align-items:center; gap:6px; margin:0;">
+<form method="post" action="{% url 'set_language' %}" class="language-switcher{% if language_variant %} language-switcher--segments language-switcher--{{ language_variant }}{% endif %}"{% if language_variant %} aria-label="{% t 'Language' %}"{% else %} style="display:inline-flex; align-items:center; gap:6px; margin:0;"{% endif %}>
     {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="hidden" name="next" value="{% if language_next %}{{ language_next }}{% else %}{{ request.get_full_path }}{% endif %}">
+    {% if language_variant %}
+        <button type="submit" name="language" value="en" lang="en" aria-label="English" aria-pressed="{% if current_lang == 'ms' %}false{% else %}true{% endif %}">EN</button>
+        <button type="submit" name="language" value="ms" lang="ms" aria-label="Bahasa Melayu" aria-pressed="{% if current_lang == 'ms' %}true{% else %}false{% endif %}">BM</button>
+    {% else %}
     <label for="language-switcher-{{ language_switch_id|default:'main' }}" class="sr-only" style="position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;">
         {% t "Language" %}
     </label>
@@ -20,4 +24,5 @@
             {% t "Apply" %}
         </button>
     </noscript>
+    {% endif %}
 </form>

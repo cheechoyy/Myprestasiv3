@@ -1,0 +1,19 @@
+{% load i18n_extras %}
+{% if errors %}
+    <ul class="account-errors" role="alert"{% if error_id %} id="{{ error_id }}"{% endif %}>
+        {% for error in errors.as_data %}
+            <li>
+                {% if error.code == 'required' %}{% t "This field is required." "Medan ini wajib diisi." %}
+                {% elif error.code == 'invalid' and email_field %}{% t "Enter a valid email address." "Masukkan alamat e-mel yang sah." %}
+                {% elif error.code == 'max_length' %}{% t "Use no more than" "Gunakan tidak lebih daripada" %} {{ error.params.limit_value }} {% t "characters." "aksara." %}
+                {% elif error.code == 'password_mismatch' %}{% t "The passwords do not match." "Kata laluan tidak sepadan." %}
+                {% elif error.code == 'password_too_short' %}{% t "Use at least" "Gunakan sekurang-kurangnya" %} {{ error.params.min_length }} {% t "characters." "aksara." %}
+                {% elif error.code == 'password_too_common' %}{% t "This password is too common." "Kata laluan ini terlalu lazim." %}
+                {% elif error.code == 'password_entirely_numeric' %}{% t "The password cannot consist entirely of numbers." "Kata laluan tidak boleh terdiri daripada angka sahaja." %}
+                {% elif error.code == 'password_too_similar' %}{% t "Choose a password that is less similar to your personal details." "Pilih kata laluan yang kurang serupa dengan butiran peribadi anda." %}
+                {% else %}{% for error_message in error %}{{ error_message }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}

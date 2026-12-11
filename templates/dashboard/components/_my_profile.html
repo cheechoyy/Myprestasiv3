@@ -1,0 +1,84 @@
+{% load i18n_extras %}
+<section class="profile-page" aria-labelledby="profile-title">
+    <header>
+        <h1 id="profile-title">{% t "My Profile" "Profil Saya" %}</h1>
+        <p>{% t "Personal information and account security." "Maklumat peribadi dan keselamatan akaun." %}</p>
+    </header>
+
+    {% for message in messages %}
+        <p class="profile-feedback{% if 'error' in message.tags %} profile-feedback--error{% endif %}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">{{ message }}</p>
+    {% endfor %}
+
+    <section class="profile-card profile-photo" aria-labelledby="profile-photo-title">
+        <span class="profile-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </span>
+        <div>
+            <h2 id="profile-photo-title">{% t "Profile Photo" "Gambar Profil" %}</h2>
+            {% if user.get_full_name %}<strong>Dr. {{ user.get_full_name }}</strong>{% endif %}
+            <p>{% t "Photo management is currently unavailable." "Pengurusan gambar belum tersedia." %}</p>
+        </div>
+    </section>
+
+    <section class="profile-card" aria-labelledby="profile-personal-title">
+        <h2 id="profile-personal-title">{% t "Personal Information" %}</h2>
+        {% if profile_can_update %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="settings">
+        {% else %}
+            <p>{% t "Your profile details are available to view here." "Maklumat profil anda boleh disemak di sini." %}</p>
+        {% endif %}
+        <div class="profile-fields">
+            <div>
+                <label for="profile-name">{% t "Full Name" "Nama Penuh" %}</label>
+                <input id="profile-name" type="text" value="{{ user.get_full_name }}"{% if profile_can_update %} name="full_name" autocomplete="name" maxlength="301" pattern="[^ ]{1,150}( .{0,150})?"{% else %} readonly{% endif %}>
+            </div>
+            <div>
+                <label for="profile-id">{% if profile_can_update %}{% t "Admin ID" "ID Pentadbir" %}{% else %}{% t "Staff ID / IC Number" "ID Staf / Nombor KP" %}{% endif %}</label>
+                <input id="profile-id" type="text" value="{{ user.username }}" readonly>
+            </div>
+            <div>
+                <label for="profile-email">{% t "Email Address" "Alamat E-mel" %}</label>
+                {# The HOD settings handler writes email on every save, so pass through the stored value. #}
+                <input id="profile-email" type="text" value="{{ user.email }}"{% if profile_can_update %} name="email"{% endif %} readonly>
+            </div>
+            <div>
+                <label for="profile-phone">{% t "Phone Number" "Nombor Telefon" %}</label>
+                <input id="profile-phone" type="tel" value="{{ user.profile.phone_number|default_if_none:'' }}"{% if profile_can_update %} name="phone" autocomplete="tel" maxlength="15"{% else %} readonly{% endif %}>
+            </div>
+            <div>
+                <label for="profile-department">{% t "Department / Specialty" "Jabatan / Kepakaran" %}</label>
+                <input id="profile-department" type="text" value="{% t user.profile.get_department_display %}" readonly>
+            </div>
+            <div>
+                <label for="profile-facility">{% t "Facility" "Fasiliti" %}</label>
+                <input id="profile-facility" type="text" value="{{ user.profile.assigned_facility|default_if_none:'' }}" readonly>
+            </div>
+            <div>
+                <label for="profile-role">{% t "Role" "Peranan" %}</label>
+                <input id="profile-role" type="text" value="{% t user.profile.get_role_display %}" readonly>
+            </div>
+            {% if profile_can_update %}
+                <div>
+                    <label for="profile-scope">{% t "Access Scope" "Skop Akses" %}</label>
+                    <input id="profile-scope" type="text" value="{% if hod_facility_label == 'All Facilities' %}{% t 'All Facilities' 'Semua Fasiliti' %}{% else %}{{ hod_facility_label }}{% endif %}" readonly>
+                </div>
+            {% endif %}
+        </div>
+        {% if profile_can_update %}
+                <div class="profile-actions">
+                    <button class="profile-button profile-button--primary" type="submit">{% t "Save Profile Changes" "Simpan Perubahan Profil" %}</button>
+                </div>
+            </form>
+        {% endif %}
+    </section>
+
+    <section class="profile-card profile-security" aria-labelledby="profile-security-title">
+        <div>
+            <h2 id="profile-security-title">{% t "Account Security" %}</h2>
+            <p>{% t "Use email recovery to reset your password." "Gunakan pemulihan melalui e-mel untuk menetapkan semula kata laluan." %}</p>
+        </div>
+        <a class="profile-button" href="{% url 'password_reset' %}">{% t "Reset Password" "Tetapkan Semula Kata Laluan" %}</a>
+    </section>
+</section>

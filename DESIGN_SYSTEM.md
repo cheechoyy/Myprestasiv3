@@ -20,9 +20,17 @@ Sumber kod: [landing](templates/dashboard/landing.html), [login](templates/dashb
 - Utamakan aliran mudah alih, lebar bacaan yang konsisten, landmark semantik, fokus keyboard yang kelihatan, label input serta tajuk jadual. Pastikan kandungan yang penting boleh dibaca dengan JS tidak aktif atau ketika animasi dimatikan.
 - Gunakan partial dan aturan CSS sedia ada yang sesuai. Pastikan carta mempunyai label atau ringkasan teks, dan gabungkan isyarat warna dengan perkataan atau bentuk. Semak tema cerah dan gelap di portal yang terjejas. Kekalkan URL, filter, nama medan, CSRF, ID skrip dan konteks templat.
 
+## Pemilihan bahasa
+
+- Halaman awam menggunakan pemilih padat EN | BM. Landing menggunakan varian cerah, manakala autentikasi menggunakan varian gelap.
+- Portal berautentikasi meletakkan pemilihan bahasa dalam System Settings sahaja apabila Save Preferences menyokongnya.
+- Pemilihan awam dan System Settings menggunakan pilihan bahasa dalam sesi Django yang sama.
+
 ## Autentikasi awam
 
 Login membawa palet ungu dan aset hero landing ke latar sepenuh halaman. Letakkan borang di atas kad putih dengan fokus ungu yang jelas, dan hadkan permukaan lut cahaya kepada ilustrasi. Pada skrin sempit, borang didahulukan sebelum carousel. Carousel menyediakan kawalan manual dan reduced motion. Tanpa JavaScript, cerita pertama dan borang kekal tersedia.
+
+Pendaftaran dan pemulihan kata laluan menggunakan asas visual login melalui templat autentikasi bersama, `static/css/account.css` dan pemilih bahasa sedia ada. Pendaftaran menggabungkan cerita onboarding dan borang responsif. Langkah pemulihan menggunakan satu kad dengan keadaan permintaan, pengesahan, pautan tidak sah dan selesai.
 
 ## 3. Pengesahan visual yang masih diperlukan
 

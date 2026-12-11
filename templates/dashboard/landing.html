@@ -8,6 +8,7 @@
     <title>{% t "MyPrestasi | Ministry of Health Malaysia" %}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
     <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+    <link rel="stylesheet" href="{% static 'css/language-switcher.css' %}">
     <script src="{% static 'js/landing.js' %}" defer></script>
 </head>
 <body>
@@ -30,8 +31,8 @@
                 <li><a href="#coaching">{% t "Coaching" %}</a></li>
                 <li><a href="#perspectives">{% t "Our Users" %}</a></li>
             </ul>
-            <div style="display:flex; align-items:center; gap:10px;">
-                {% include 'dashboard/components/_language_switcher.html' with language_switch_id='landing' %}
+            <div class="site-nav-actions">
+                {% include 'dashboard/components/_language_switcher.html' with language_variant='light' %}
                 <a class="button button-nav" href="{% url 'login' %}">{% t "System Login" %} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
             </div>
         </nav>

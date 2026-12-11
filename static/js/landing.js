@@ -81,6 +81,15 @@ if (siteNav) {
             if (mobile.matches) setMenu(false, true);
         });
     }
+    const languageForm = siteNav.querySelector(".language-switcher--segments");
+    languageForm?.addEventListener("submit", () => {
+        const next = languageForm.elements.namedItem("next");
+        const fragment = location.hash || links.find(link => link.hasAttribute("aria-current"))?.hash;
+        if (!fragment || !document.getElementById(fragment.slice(1))) return;
+        const target = new URL(next.value, location.href);
+        target.hash = fragment;
+        next.value = target.pathname + target.search + target.hash;
+    });
     mobile.addEventListener("change", syncMenu);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
     window.addEventListener("resize", scheduleUpdate);

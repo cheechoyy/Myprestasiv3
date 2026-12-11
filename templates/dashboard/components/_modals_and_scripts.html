@@ -195,7 +195,7 @@
 </div>
 
 <!-- MODAL QUICK ADD (PINTASAN PANTAS REKOD BAHARU) -->
-<div class="modal-overlay" id="quickAddModal" style="z-index: 10001;" onclick="if(event.target===this) closeQuickAddModal()">
+<div class="modal-overlay" id="quickAddModal" style="z-index: 10001;" onclick="if(event.target===this) closeQuickAddModal()" onkeydown="if(event.key==='Escape') closeQuickAddModal()">
     <div class="modal-content" style="width: 520px; max-width: 92%; border-radius: 18px; padding: 24px; border: 1.5px solid #d8c7f4;">
         <button type="button" class="modal-close" onclick="closeQuickAddModal()">✕</button>
         <div style="display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e7dff2; padding-bottom: 14px; margin-bottom: 16px;">
@@ -237,9 +237,9 @@
 </div>
 
 <!-- FLOATING QUICK ADD BUTTON (DI ATAS AURA-PULSE) -->
-<div onclick="openQuickAddModal()" title="Quick Add Record" style="position: fixed; bottom: 92px; right: 25px; width: 56px; height: 56px; border-radius: 50%; background: #150a35; color: white; border: 2px solid white; box-shadow: 0 6px 20px rgba(21, 10, 53, 0.35); display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 9998; transition: all 0.25s ease;" onmouseover="this.style.transform='scale(1.08)'; this.style.background='#6d3ec4';" onmouseout="this.style.transform='scale(1)'; this.style.background='#150a35';">
-    <svg style="width: 26px; height: 26px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-</div>
+<button type="button" class="staff-quick-add" id="staffQuickAdd" onclick="openQuickAddModal()" aria-controls="quickAddModal" aria-expanded="false" aria-label="{% t 'Quick Add Record' 'Tambah Rekod Pantas' %}" title="{% t 'Quick Add Record' 'Tambah Rekod Pantas' %}">
+    <svg width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+</button>
 
 <!-- FLOATING ACTION BUTTON (FAB) AURA-PULSE AI -->
 <div class="aura-fab" onclick="toggleAuraPulse()" title="Ask AURA-Pulse AI">
@@ -478,10 +478,16 @@
 <script>
     // 0. MODAL QUICK ADD
     function openQuickAddModal() {
-        document.getElementById('quickAddModal').style.display = 'flex';
+        const modal = document.getElementById('quickAddModal');
+        modal.style.display = 'flex';
+        document.getElementById('staffQuickAdd').setAttribute('aria-expanded', 'true');
+        modal.querySelector('.modal-close').focus();
     }
     function closeQuickAddModal() {
         document.getElementById('quickAddModal').style.display = 'none';
+        const trigger = document.getElementById('staffQuickAdd');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.focus();
     }
 
     // 1. MODAL SETTINGS

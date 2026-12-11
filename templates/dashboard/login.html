@@ -7,6 +7,7 @@
     <title>{% t "Sign in | MyPrestasi KKM" %}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
     <link rel="stylesheet" href="{% static 'css/login.css' %}">
+    <link rel="stylesheet" href="{% static 'css/language-switcher.css' %}">
     <script src="{% static 'js/login.js' %}" defer></script>
 </head>
 <body class="auth-page">
@@ -21,8 +22,8 @@
             </span>
             <span class="auth-wordmark"><strong>MyPrestasi<small>KKM</small></strong><span>Health Performance Unit</span></span>
         </a>
-        <div style="display:flex; align-items:center; gap:12px;">
-            {% include 'dashboard/components/_language_switcher.html' with language_switch_id='login' %}
+        <div class="auth-nav-actions">
+            {% include 'dashboard/components/_language_switcher.html' with language_variant='dark' %}
             <a class="auth-back" href="{% url 'home' %}"><svg class="auth-icon" viewBox="0 0 24 24" aria-hidden="true" ><path d="m10 6-6 6 6 6m-6-6h15"/></svg> {% t "Back to Homepage" %}</a>
         </div>
     </header>

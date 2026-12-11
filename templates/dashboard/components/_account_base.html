@@ -1,0 +1,45 @@
+{% load static i18n_extras %}
+<!doctype html>
+<html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% block account_meta %}{% endblock %}
+    <title>{% block title %}MyPrestasi KKM{% endblock %}</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap">
+    <link rel="stylesheet" href="{% static 'css/login.css' %}">
+    <link rel="stylesheet" href="{% static 'css/account.css' %}">
+    <link rel="stylesheet" href="{% static 'css/language-switcher.css' %}">
+    <script src="{% static 'js/account.js' %}" defer></script>
+</head>
+<body class="auth-page account-page">
+    <div class="auth-backdrop" aria-hidden="true">
+        <img src="{% static 'images/login-bg.jpg' %}" alt="">
+    </div>
+    <header class="auth-header auth-shell">
+        <a class="auth-brand" href="{% url 'home' %}" aria-label="{% t 'MyPrestasi KKM home' 'Laman utama MyPrestasi KKM' %}">
+            <span class="auth-brand-marks">
+                <img class="government-mark" src="https://upload.wikimedia.org/wikipedia/commons/2/26/Coat_of_arms_of_Malaysia.svg" alt="Jata Negara">
+                <img class="product-mark" src="{% static 'images/myprestasi-logo-nobg.png' %}" alt="">
+            </span>
+            <span class="auth-wordmark"><strong>MyPrestasi<small>KKM</small></strong><span>{% t "Health Performance Unit (HPU)" %}</span></span>
+        </a>
+        <div class="account-nav">
+            {% block account_language_switcher %}
+                {% include 'dashboard/components/_language_switcher.html' with language_variant='dark' %}
+            {% endblock %}
+            <a class="auth-back" href="{% url 'login' %}">
+                <svg class="auth-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6m-6-6h15"/></svg>
+                {% t "Back to Login" "Kembali ke Log Masuk" %}
+            </a>
+        </div>
+    </header>
+
+    <main class="auth-shell account-main {% block main_class %}{% endblock %}">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="auth-footer auth-shell">{% t "Copyright" "Hak cipta" %} &copy; 2026 MyPrestasi KKM | {% t "Health Performance Unit (HPU)" %}</footer>
+    {% include 'dashboard/components/_i18n_runtime.html' %}
+</body>
+</html>

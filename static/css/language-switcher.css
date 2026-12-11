@@ -1,0 +1,55 @@
+.language-switcher--segments {
+    --language-border: #cdbbe7;
+    --language-surface: #faf7ff;
+    --language-text: #5528a6;
+    --language-hover: #efe5ff;
+    --language-active: #6d3ec4;
+    --language-focus: #5528a6;
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: .15rem;
+    margin: 0;
+    padding: .18rem;
+    border: 1px solid var(--language-border);
+    border-radius: .65rem;
+    background: var(--language-surface);
+}
+
+.language-switcher--dark {
+    --language-border: #e1cbff66;
+    --language-surface: #ffffff12;
+    --language-text: #ead9ff;
+    --language-hover: #ffffff24;
+    --language-active: #6d3ec4;
+    --language-focus: #e1cbff;
+}
+
+.language-switcher--segments button {
+    min-width: 2.05rem;
+    min-height: 2rem;
+    padding: .2rem .25rem;
+    border: 1px solid transparent;
+    border-radius: .4rem;
+    background: transparent;
+    color: var(--language-text);
+    font: 750 .75rem/1.2 Inter, system-ui, sans-serif;
+    cursor: pointer;
+    transition: background-color .18s ease, color .18s ease;
+}
+
+.language-switcher--segments button:hover { background: var(--language-hover); }
+
+.language-switcher--segments button[aria-pressed="true"] {
+    background: var(--language-active);
+    border-color: var(--language-active);
+    color: #fff;
+}
+
+.language-switcher--segments button:focus-visible {
+    outline: 2px solid var(--language-focus);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .language-switcher--segments button { transition: none; }
+}
