@@ -1,4 +1,4 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.conf import settings
 import random
@@ -10,6 +10,9 @@ class Command(BaseCommand):
     help = 'Menjana Data 150+ Klinik Mewakili Seluruh Negeri Malaysia'
 
     def handle(self, *args, **kwargs):
+        if (settings.SETTINGS_MODULE in {"config.settings_mock", "config.settings_test"}
+                or getattr(settings, "ALLOW_LEGACY_HBA1C_SEED", False) is not True):
+            raise CommandError("Legacy clinic input is not authorised.")
         self.stdout.write("Membaca fail JSON dan menyusun klinik mengikut negeri...")
 
         # 1. BACA FAIL JSON KLINIK SEBENAR

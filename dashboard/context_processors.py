@@ -4,6 +4,8 @@ import base64
 import json
 from functools import lru_cache
 
+from .mock_data import directory_source
+
 from .i18n import (
     SUPPORTED_LANGUAGES,
     get_request_language,
@@ -31,6 +33,7 @@ def language_context(request):
     # pages do not contain stray Malay UI copy (and vice versa) merely because
     # the browser-side fallback dictionary is embedded in the document.
     return {
+        'clinic_directory_source': directory_source(),
         'current_lang': language,
         'is_bm': language == 'ms',
         'html_lang': language,

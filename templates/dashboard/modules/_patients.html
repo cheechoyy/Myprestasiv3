@@ -1,5 +1,5 @@
 {% load static i18n_extras %}
-<div class="patients-page">
+<div class="patients-page" style="overflow-wrap: anywhere;">
     <!-- HEADER BANNER & PDPA PRIVACY NOTICE -->
     <div style="background: white; border: 1px solid #d8c7f4; padding: 14px 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(21, 10, 53, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
         <div style="display: flex; align-items: center; gap: 14px;">
@@ -17,7 +17,7 @@
 
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <span style="font-size: 11px; font-weight: 800; color: #6d3ec4; background: #f3edff; border: 1px solid #d8c7f4; padding: 6px 12px; border-radius: 20px;">
-                🔒 PDPA SHA-256 Lookup Active
+                🔒 {% t "Patient reference lookup" "Carian rujukan pesakit" %}
             </span>
         </div>
     </div>
@@ -27,12 +27,12 @@
         <form method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0;">
             <input type="hidden" name="section" value="Clinical">
             <input type="hidden" name="subview" value="patients">
-            <div style="flex: 1; min-width: 260px; position: relative;">
-                <input type="text" name="patient_q" value="{{ patient_search_query }}" placeholder="Cari No. MRN (cth: RN-202601), Nama Pesakit, atau No. NRIC (cth: 680718-01-2337)..." style="width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 10px; border: 1.5px solid #d8c7f4; background: #faf8ff; font-size: 13px; font-weight: 600; color: #150a35; outline: none;">
+            <div style="flex: 1; min-width: min(260px, 100%); position: relative;">
+                <input type="text" name="patient_q" value="{{ patient_search_query }}" placeholder="{% t 'MRN, NRIC or patient reference' 'MRN, NRIC atau rujukan pesakit' %}" style="width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 10px; border: 1.5px solid #d8c7f4; background: #faf8ff; font-size: 13px; font-weight: 600; color: #150a35; outline: none;">
             </div>
             <button type="submit" style="background: #6d3ec4; color: white; border: none; padding: 12px 22px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
                 <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                Cari Profil Pesakit
+                {% t "Find patient" "Cari Profil Pesakit" %}
             </button>
             {% if patient_search_query %}
                 <a href="?section=Clinical&subview=patients" style="background: white; color: #6f628b; border: 1px solid #e7dff2; padding: 11px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
@@ -43,7 +43,7 @@
 
         {% if patient_directory %}
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e7dff2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 11px; font-weight: 800; color: #6f628b; text-transform: uppercase;">{% t "Monitored Patients" "Pesakit Dipantau" %} ({{ patient_total_count }}):</span>
+            <span style="font-size: 11px; font-weight: 800; color: #6f628b; text-transform: uppercase;">{% t "Monitored Patients" "Pesakit Dipantau" %} ({{ patient_total_count }}{% if patient_total_count > 12 %}, {% t "latest 12 shown" "12 terkini dipaparkan" %}{% endif %})</span>
             {% for pt in patient_directory %}
                 <a href="?section=Clinical&subview=patients&patient_q={{ pt.search_token|urlencode }}" style="text-decoration: none; font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 20px; transition: all 0.15s;
                     {% if selected_patient and selected_patient.key == pt.key %}
@@ -75,7 +75,7 @@
                 </div>
 
                 <button type="button" onclick="startFollowUpForPatient('{{ selected_patient.display_label|escapejs }}')" style="background: #f3edff; color: #6d3ec4; border: 1.5px solid #6d3ec4; padding: 9px 16px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;">
-                    + Log Lawatan Susulan
+                    + {% t "Log follow-up" "Log Lawatan Susulan" %}
                 </button>
             </div>
 
@@ -105,6 +105,106 @@
                     <div style="font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px;">Sasaran CPG: &lt; 2.6 mmol/L</div>
                 </div>
             </div>
+        </div>
+
+        <!-- KITARAN PEMANTAUAN HbA1c FMS -->
+        <div class="card" style="padding: 22px 24px; margin-bottom: 20px;">
+            {% with m=selected_patient.monitoring %}
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1.5px solid #e7dff2; padding-bottom: 12px; margin-bottom: 14px;">
+                <div>
+                    <h3 style="margin: 0; color: #150a35; font-size: 15.5px; font-weight: 900;">🔁 {% t "HbA1c Monitoring Cycles" "Kitaran Pemantauan HbA1c" %}</h3>
+                    <p style="margin: 2px 0 0 0; color: #6f628b; font-size: 12px; font-weight: 500;">
+                        {% t "Sequential 183-day cycles • KPI eligibility baseline ≥" "Kitaran berurutan 183 hari • Kelayakan KPI asas ≥" %} {{ m.eligibility_threshold|floatformat:1 }}% • {% t "Target HbA1c ≤ 7.0% or ≥ 1.0 pp reduction" "Sasaran HbA1c ≤ 7.0% atau penurunan ≥ 1.0 mata peratus" %}
+                    </p>
+                </div>
+                {% if m.has_baseline and m.eligible %}
+                <span style="font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px;
+                    {% if m.monitoring_status == 'TARGET_REACHED' %}background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;
+                    {% elif m.monitoring_status == 'CONTINUOUS_MONITORING' %}background:#f3edff; color:#6d3ec4; border:1px solid #d8c7f4;
+                    {% elif m.monitoring_status == 'OVERDUE' %}background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;
+                    {% elif m.monitoring_status == 'NOT_MET' %}background:#fffbeb; color:#b45309; border:1px solid #fde68a;
+                    {% else %}background:#f8fafc; color:#475569; border:1px solid #e2e8f0;{% endif %}">
+                    {% if m.monitoring_status == 'TARGET_REACHED' %}{% t "Target Reached" "Sasaran Dicapai" %}
+                    {% elif m.monitoring_status == 'CONTINUOUS_MONITORING' %}{% t "Continuous Monitoring" "Pemantauan Berterusan" %}
+                    {% elif m.monitoring_status == 'OVERDUE' %}{% t "Overdue" "Lampau" %}
+                    {% elif m.monitoring_status == 'NOT_MET' %}{% t "Not Met" "Tidak Tercapai" %}
+                    {% elif m.monitoring_status == 'ACHIEVED' %}{% t "Achieved" "Tercapai" %}
+                    {% else %}{% t "Pending" "Menunggu" %}{% endif %}
+                </span>
+                {% endif %}
+            </div>
+
+            {% if selected_patient.clinical_exclusion %}
+            <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 12px; color: #92400e;">
+                <b>{% t "Verified KPI exclusion" "Pengecualian KPI disahkan" %}:</b>
+                {{ selected_patient.clinical_exclusion.get_reason_display }} &bull;
+                {% t "Effective from" "Berkuat kuasa" %}
+                {{ selected_patient.clinical_exclusion.effective_from|date:"d M Y" }}.
+                {% t "Historical outcomes before this date are retained and longitudinal monitoring continues." "Outcome sejarah sebelum tarikh ini dikekalkan dan pemantauan longitudinal diteruskan." %}
+            </div>
+            {% endif %}
+            {% if m.legacy_exclusion_unresolved %}
+            <div style="background: #fff7ed; border: 1px solid #fed7aa; border-left: 4px solid #ea580c; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 12px; color: #9a3412;">
+                <b>{% t "Unresolved legacy text exclusion" "Pengecualian teks legasi belum selesai" %}:</b>
+                {{ m.legacy_exclusion_reason }}.
+                {% t "No effective date is inferred. Historical cycles are preserved; ask the HOD to record a verified prospective exclusion." "Tiada tarikh kuat kuasa diteka. Kitaran sejarah dikekalkan; minta HOD merekodkan pengecualian prospektif yang disahkan." %}
+            </div>
+            {% endif %}
+
+            {% if m.eligible is False and not m.has_baseline %}
+            <div>{% t "Outside the eligible T2DM cohort." "Di luar kohort T2DM yang layak." %}</div>
+            {% elif not m.has_baseline %}
+            <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; border-radius: 12px; padding: 16px; color: #6f628b; font-size: 12.5px; font-weight: 600;">
+                {% t "No baseline HbA1c recorded yet. Monitoring cycles will start once a baseline reading is available." "Tiada HbA1c asas direkodkan lagi. Kitaran pemantauan akan bermula setelah bacaan asas tersedia." %}
+            </div>
+            {% elif not m.eligible %}
+            <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; border-radius: 12px; padding: 16px; color: #6f628b; font-size: 12.5px; font-weight: 600;">
+                {% t "No KPI monitoring cycles: baseline HbA1c is below the configured eligibility threshold." "Tiada kitaran pemantauan KPI: HbA1c asas di bawah ambang kelayakan yang dikonfigurasi." %}
+            </div>
+            {% else %}
+            <div style="font-size: 12px; color: #6f628b; font-weight: 700; margin-bottom: 12px;">
+                {% t "Latest HbA1c" "HbA1c Terkini" %}: <span style="color: #150a35; font-weight: 900;">{{ m.latest_hba1c_display }}</span>
+                {% if m.latest_hba1c_date %}• {{ m.latest_hba1c_date|date:"d M Y" }}{% endif %}
+                {% if m.continuous_monitoring %}• {% t "Achievement recorded; continue monitoring until HbA1c ≤ 7.0%." "Pencapaian direkodkan; teruskan pemantauan sehingga HbA1c ≤ 7.0%." %}{% endif %}
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                {% for cycle in m.cycles %}
+                <div style="background: #faf8ff; border: 1px solid #e7dff2; border-left: 5px solid
+                    {% if cycle.status == 'TARGET_REACHED' %}#16a34a{% elif cycle.status == 'ACHIEVED' %}#6d3ec4{% elif cycle.status == 'OVERDUE' %}#dc2626{% elif cycle.status == 'NOT_MET' %}#d97706{% else %}#94a3b8{% endif %}; border-radius: 12px; padding: 14px 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                        <span style="background: #150a35; color: white; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 6px;">
+                            {% t "Cycle" "Kitaran" %} {{ cycle.cycle_no }}
+                        </span>
+                        <span style="font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 20px;
+                            {% if cycle.status == 'TARGET_REACHED' %}background:#dcfce7; color:#15803d;
+                            {% elif cycle.status == 'ACHIEVED' %}background:#f3edff; color:#6d3ec4;
+                            {% elif cycle.status == 'OVERDUE' %}background:#fee2e2; color:#b91c1c;
+                            {% elif cycle.status == 'NOT_MET' %}background:#fef3c7; color:#b45309;
+                            {% else %}background:#f1f5f9; color:#475569;{% endif %}">
+                            {% if cycle.status == 'TARGET_REACHED' %}{% t "Target Reached" "Sasaran Dicapai" %}
+                            {% elif cycle.status == 'ACHIEVED' %}{% t "Achieved" "Tercapai" %}
+                            {% elif cycle.status == 'OVERDUE' %}{% t "Overdue" "Lampau" %}
+                            {% elif cycle.status == 'NOT_MET' %}{% t "Not Met" "Tidak Tercapai" %}
+                            {% else %}{% t "Pending" "Menunggu" %}{% endif %}
+                        </span>
+                    </div>
+                    <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: #150a35;">
+                        <span><b>{% t "Baseline" "Asas" %}:</b> {{ cycle.baseline_hba1c_display }} ({{ cycle.baseline_date_display }})</span>
+                        <span><b>{% t "Latest" "Terkini" %}:</b> {{ cycle.latest_hba1c_display }}{% if cycle.latest_date %} ({{ cycle.latest_date_display }}){% endif %}</span>
+                        <span><b>{% t "Reduction" "Penurunan" %}:</b> {{ cycle.reduction_display }}</span>
+                        <span><b>{% t "Deadline" "Tarikh Akhir" %}:</b> {{ cycle.deadline_date_display }}</span>
+                    </div>
+                    {% if cycle.continuous_monitoring %}
+                    <div style="font-size: 11px; color: #6d3ec4; font-weight: 700; margin-top: 6px;">
+                        {% t "Achieved ≥ 1.0 pp drop; HbA1c still above 7.0% — continue monitoring." "Tercapai penurunan ≥ 1.0 mata peratus; HbA1c masih melebihi 7.0% — teruskan pemantauan." %}
+                    </div>
+                    {% endif %}
+                    {% include 'dashboard/components/_clinical_justification_cycle.html' with cycle=cycle patient_search_query=patient_search_query %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
         </div>
 
         <!-- GRAF GARIS TREND HbA1c (PLOTLY) -->

@@ -1,0 +1,51 @@
+{% load i18n_extras %}
+<section class="card card-spider perf-radar" aria-labelledby="benchmark-title">
+    <h3 id="benchmark-title">{% t "Holistic Benchmark (10 Modules)" %}</h3>
+    <p>{% t "Performance scores on a scale of 0 to 100." "Skor prestasi pada skala 0 hingga 100." %}</p>
+    <div class="perf-radar-chart">{{ radar_html|safe }}</div>
+    <div class="radar-legend">
+        {% for group in update_tracker_groups %}<span>{% t group.pillar %} ({{ group.items|length }})</span>{% endfor %}
+    </div>
+    <button type="button" class="radar-scores" aria-pressed="false" hidden
+            data-show="{% t 'Show scores' 'Tunjukkan skor' %}" data-hide="{% t 'Hide scores' 'Sembunyikan skor' %}">{% t "Show scores" "Tunjukkan skor" %}</button>
+    <select class="radar-picker" aria-label="{% t 'Explore a module' 'Terokai modul' %}" hidden>
+        <option value="">{% t "Explore a module" "Terokai modul" %}</option>
+        {% for module in module_results %}<option value="{{ module.key }}">{{ forloop.counter|stringformat:"02d" }} · {{ module.label }}</option>{% endfor %}
+    </select>
+    <div class="radar-details" role="region" aria-label="{% t 'Module details' 'Butiran modul' %}" hidden></div>
+    <p>{% t "Psychometric uses scores from emotional intelligence reflections (EI) only." "Psikometrik menggunakan skor daripada refleksi kecerdasan emosi (EI) sahaja." %}</p>
+    <details class="perf-radar-key">
+        <summary>{% t "Radar labels and scores" "Label dan skor radar" %}</summary>
+        <ol>
+            {% for module in module_results %}
+                <li>{{ module.label }} <strong>{{ module.display }}</strong> · {{ module.status_label }}</li>
+            {% endfor %}
+        </ol>
+    </details>
+    <section class="perf-insights" aria-labelledby="insights-title">
+        <h4 id="insights-title">{% t "Profile Insights" "Wawasan Profil" %}</h4>
+        <div class="insight-blocks">
+            <div class="perf-availability">
+                <strong>{% t "Score availability" "Ketersediaan skor" %}</strong>
+                <b>{{ scorable_modules_count }}/{{ module_results|length }}</b>
+                <span>{% t "Modules with a score" "Modul dengan skor" %}</span>
+                <div>{{ completed_modules_count }}/{{ module_results|length }} {% t "with recorded activity" "dengan aktiviti direkodkan" %}</div>
+            </div>
+            <div class="perf-review">
+                <strong>{% t "Records to review" "Rekod untuk disemak" %}</strong>
+                {% if completed_modules_count < 10 %}
+                    <p class="perf-insight-list">{% t "No activity recorded" "Tiada aktiviti direkodkan" %} &middot;
+                        {% for module in module_results %}{% if not module.has_records %}<span class="perf-missing">{{ module.label }}</span>{% endif %}{% endfor %}
+                    </p>
+                {% endif %}
+                {% if review_modules %}
+                    <ul class="perf-insight-list">
+                        {% for module in review_modules %}<li>{{ module.label }} <strong>{{ module.status_label }}{% if module.is_provisional and module.status != 'PROVISIONAL' %} &middot; {% t "Provisional" %}{% endif %}</strong></li>{% endfor %}
+                    </ul>
+                {% elif completed_modules_count == 10 %}
+                    <p class="perf-insight-list">{% t "No recorded modules currently have a missing or provisional score." "Tiada rekod yang memerlukan semakan kerana skor belum tersedia atau masih sementara." %}</p>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</section>

@@ -1,7 +1,5 @@
 import random
 import pandas as pd
-import json
-import os
 
 # ==========================================
 # 1. FUNGSI JANA DOKTOR (Dinamik & Disatukan)
@@ -36,59 +34,51 @@ def generate_doctors_list(clinic_name):
     return doctors
 
 # ==========================================
-# 2. BACA, TAPIS & SATUKAN DATA KLINIK
+# 2. DIREKTORI FASILITI MENGIKUT PROFIL
 # ==========================================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-JSON_FILE_PATH = os.path.join(BASE_DIR, 'full_mock_klinik.json')
+# Facility metadata only. Scores and staff continue to come from the ORM.
+DEMO_SITES = (
+    ("Demo State A", "Demo Clinic A", 4.1, 101.1),
+    ("Demo State B", "Demo Clinic B", 5.1, 102.1),
+)
 
-MOCK_KLINIK = []
-STATE_CENTERS = {"All States": {"lat": 4.2105, "lon": 101.9758, "zoom": 6}}
 
-try:
-    with open(JSON_FILE_PATH, 'r', encoding='utf-8') as f:
-        semua_fasiliti = json.load(f)
-        
-    # TAPISAN 1: Hanya ambil "Klinik" (Buang Hospital & Pejabat Pergigian)
-    klinik_am = [
-        k for k in semua_fasiliti 
-        if "Klinik" in k["name"] 
-        and "Hospital" not in k["name"] 
-        and "Pergigian" not in k["name"]
-    ]
-    
-    df_klinik = pd.DataFrame(klinik_am)
-    senarai_negeri = df_klinik['state'].unique()
-    
-    # Seed supaya senarai 4-15 klinik ini kekal, tidak bertukar bila refresh page
-    random.seed(2026) 
-    
-    for negeri in senarai_negeri:
-        klinik_negeri = df_klinik[df_klinik['state'] == negeri].to_dict('records')
-        
-        # TAPISAN 2: Pilih 4 hingga 15 klinik sahaja secara rawak untuk setiap negeri
-        jumlah_pilihan = min(len(klinik_negeri), random.randint(4, 15))
-        klinik_terpilih = random.sample(klinik_negeri, jumlah_pilihan)
-        
-        for k in klinik_terpilih:
-            # GABUNGKAN (Embed): Masukkan senarai doktor terus ke dalam fail/objek klinik ini
-            k['doctors'] = generate_doctors_list(k['name'])
-            MOCK_KLINIK.append(k)
-            
-        # KIRA AUTO-CENTER PETA
-        purata_lat = sum(k['lat'] for k in klinik_terpilih) / jumlah_pilihan
-        purata_lon = sum(k['lon'] for k in klinik_terpilih) / jumlah_pilihan
-        zoom_level = 7 if negeri in ["Sabah", "Sarawak"] else 9
-        STATE_CENTERS[negeri] = {"lat": purata_lat, "lon": purata_lon, "zoom": zoom_level}
+def directory_source():
+    from django.conf import settings
+    from django.core.exceptions import ImproperlyConfigured
 
-except Exception as e:
-    print(f"AMARAN: Fail JSON tidak dijumpai atau ralat. {e}")
+    profile = settings.SETTINGS_MODULE
+    expected = {
+        "config.settings_mock": "synthetic",
+        "config.settings_test": "test",
+    }.get(profile, "unavailable")
+    source = getattr(settings, "CLINIC_DIRECTORY_SOURCE", "unavailable")
+    if source != expected:
+        raise ImproperlyConfigured("Clinic source not authorised for this profile.")
+    return source
 
-# ==========================================
-# 3. FUNGSI UNTUK VIEWS.PY AMBIL DATA DOKTOR
-# ==========================================
+
+def clinic_directory():
+    """Build fresh filter values only on demand. No legacy file provider."""
+    from django.conf import settings
+
+    source = directory_source()
+    centers = {"All States": {"lat": 4.2105, "lon": 101.9758, "zoom": 6}}
+    sites = ()
+    if source == "synthetic":
+        sites = DEMO_SITES
+    elif source == "test":
+        sites = getattr(settings, "TEST_CLINIC_SITES", ())
+    clinics = []
+    for state, name, lat, lon in sites:
+        clinics.append(dict(state=state, name=name, lat=lat, lon=lon, doctors=[]))
+        centers[state] = dict(lat=lat, lon=lon, zoom=9)
+    return clinics, centers
+
+
 def generate_mock_doctors(clinic_name):
     # Cari klinik tersebut dan pulangkan data doktor yang telah disatukan tadi
-    for k in MOCK_KLINIK:
+    for k in clinic_directory()[0]:
         if k['name'] == clinic_name:
             return pd.DataFrame(k['doctors'])
     return pd.DataFrame([]) # Pulangkan kosong jika tak jumpa

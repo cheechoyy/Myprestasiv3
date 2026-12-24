@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.contrib.auth.models import User
 from datetime import date, timedelta, datetime
+from textwrap import wrap
 import pandas as pd
 import numpy as np
 import plotly.express as px
@@ -24,15 +25,20 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .i18n import get_request_language, set_request_language, translate
+from .performance_framework import PERFORMANCE_FRAMEWORK
 
 # Import Data Simulasi (Mock Data)
-from .mock_data import STATE_CENTERS, MOCK_KLINIK, MOCK_CUSUM_DATA
+from .mock_data import clinic_directory, directory_source
+from .hod_access import hod_required
 
 # Import Enjin Pengira Skor & Model Pangkalan Data MyPrestasi
 from .services import (
     MODULE_ORDER,
     _kkm_hba1c_result,
     build_cpd_trajectory,
+    get_fms_new_patient_registrations,
+    get_fms_outcome_cusum,
+    get_fms_patient_monitoring,
     build_department_kudos_leaderboard,
     calculate_cpd_points,
     calculate_pri_score,
@@ -44,7 +50,7 @@ from .services import (
     get_productivity_ewma_profile,
     get_teamwork_recognition_profile,
 )
-from .privacy import hash_patient_ref, patient_lookup_tokens
+from .privacy import hash_patient_ref, normalise_patient_identifier, patient_lookup_tokens
 
 # Alias kekal untuk import sedia ada dan ujian legacy.
 _hash_patient_ref = hash_patient_ref
@@ -54,6 +60,8 @@ from .models import (
     InnovationProject, EmotionalReflection, PeerKudos, MentorshipSession,
     HODFeedback,
     CusumSnapshot, CusumEpisode,  # CUSUM Shadow Mode Models
+    ClinicalExclusion, ClinicalJustification,
+    CLINICAL_EXCLUSION_REASON_CHOICES, CLINICAL_JUSTIFICATION_REVIEW_CHOICES,
     KKM_CORE_DOMAINS, KKM_DOMAIN_CHOICES,
 )
 
@@ -238,43 +246,6 @@ def _hod_scope_label(hod_scope, hod_state=None, hod_facility=None):
         return f'{hod_state} (State)'
     return 'All Facilities'
 
-
-def _build_hod_staff_picker(department, state=None, clinic=None):
-    """Bina picker HOD daripada staf sebenar sahaja (tiada mock doctor)."""
-    from django.db.models import Q
-
-    staff_qs = User.objects.filter(
-        profile__role='STAFF',
-        profile__department=department,
-    )
-    if state and state != 'All States':
-        staff_qs = staff_qs.filter(
-            Q(profile__assigned_state=state)
-            | Q(profile__assigned_state__isnull=True)
-            | Q(profile__assigned_state__exact='')
-        )
-    if clinic and clinic != 'All Clinics':
-        staff_qs = staff_qs.filter(
-            Q(profile__assigned_facility=clinic)
-            | Q(profile__assigned_facility__isnull=True)
-            | Q(profile__assigned_facility__exact='')
-        )
-
-    staff_qs = staff_qs.select_related('profile').order_by(
-        'first_name', 'last_name', 'username'
-    )
-    labels = []
-    staff_by_label = {}
-    for staff in staff_qs:
-        full_name = f"{staff.first_name} {staff.last_name}".strip()
-        display_name = full_name or staff.username
-        label = f"🟢 Dr. {display_name} (Live)"
-        if label in staff_by_label:
-            label = f"🟢 Dr. {display_name} [{staff.username}] (Live)"
-        labels.append(label)
-        staff_by_label[label] = staff
-
-    return labels, staff_by_label
 
 
 def _mean_score(values):
@@ -593,7 +564,7 @@ def _build_hod_module_scorecards(staff_users, labels_by_user_id=None):
             'name': f"Dr. {display_name}",
             'label': (
                 labels_by_user_id.get(staff.id)
-                or f"🟢 Dr. {display_name} (Live)"
+                or f"Dr. {display_name}"
             ),
             'module_average': module_average,
             'tier': _hod_tier_label(module_average),
@@ -810,7 +781,7 @@ def _build_hod_staff_records(staff_users, labels_by_user_id=None):
 
 
 # ---LOGIK ADMIN DASHBOARD ---
-@login_required(login_url='/login/')
+@hod_required
 def hod_dashboard(request):
 
     from django.contrib.auth import update_session_auth_hash
@@ -875,43 +846,21 @@ def hod_dashboard(request):
             )
             return redirect(request.path + '?section=Settings')
         
-    # === LOGIK SKOP HOD ===
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
-    hod_state = getattr(request.user.profile, 'assigned_state', None)
-    hod_facility = getattr(request.user.profile, 'assigned_facility', None)
-
-    # 1. Tapis Negeri Berdasarkan Skop
-    if hod_scope in ['FACILITY', 'STATE'] and hod_state:
-        pilihan_negeri = hod_state # Paksa negeri
-    else:
-        pilihan_negeri = request.GET.get('state', 'All States')
-
-    if pilihan_negeri == "All States":
-        klinik_dipaparkan = MOCK_KLINIK
-    else:
-        klinik_dipaparkan = [k for k in MOCK_KLINIK if k.get("state") == pilihan_negeri]
-
-    senarai_klinik = [k['name'] for k in klinik_dipaparkan]
-    
-    # 2. Tapis Fasiliti Berdasarkan Skop
-    if hod_scope == 'FACILITY' and hod_facility:
-        pilihan_klinik = hod_facility # Paksa Fasiliti
-        klinik_dipaparkan = [k for k in klinik_dipaparkan if k.get("name") == pilihan_klinik]
-    else:
-        pilihan_klinik = request.GET.get('clinic')
-        if not pilihan_klinik or pilihan_klinik not in senarai_klinik:
-            pilihan_klinik = senarai_klinik[0] if senarai_klinik else None
-            
+    hod_scope = request.user.profile.hod_scope
+    hod_state = request.user.profile.assigned_state
+    hod_facility = request.user.profile.assigned_facility
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    clinics, centers = clinic_directory()
+    klinik_dipaparkan = request.hod.sites(clinics)
+    senarai_klinik = ['All Clinics'] + [site['name'] for site in klinik_dipaparkan]
     # Hantar maklumat skop ke template
     is_facility_locked = (hod_scope == 'FACILITY')
     is_state_locked = (hod_scope == 'STATE')
 
     # --- SATU SUMBER SKOR: get_module_scores() UNTUK SEMUA STAF HOD ---
     active_facilities = len(klinik_dipaparkan)
-    dept = getattr(request.user.profile, 'department', 'FMS')
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    dept = request.user.profile.department
+    senarai_doktor, staff_by_label = request.hod.picker
     staff_users = list(staff_by_label.values())
     hod_module_scorecards, hod_staff_summaries = _build_hod_module_scorecards(
         staff_users,
@@ -920,10 +869,7 @@ def hod_dashboard(request):
         },
     )
 
-    requested_officer = request.GET.get('officer')
-    if requested_officer not in staff_by_label:
-        requested_officer = senarai_doktor[0] if senarai_doktor else None
-    pilihan_doktor = requested_officer
+    pilihan_doktor = request.hod.label
     selected_hod_staff = next(
         (
             summary for summary in hod_staff_summaries
@@ -1302,7 +1248,7 @@ def hod_dashboard(request):
             });
         });
     </script>
-    """ % (getattr(request.user.profile, 'department', 'FMS'), pilihan_negeri, pilihan_klinik)
+    """ % (request.user.profile.department, pilihan_negeri, pilihan_klinik)
     
     sunburst_html = sunburst_html_raw + js_click_handler
 
@@ -1382,7 +1328,7 @@ def hod_dashboard(request):
         'dept_kpi_html': dept_kpi_html,
         'mo_heatmap_html': mo_heatmap_html,
         'sunburst_html': sunburst_html,
-        'senarai_negeri': STATE_CENTERS.keys(),
+        'senarai_negeri': centers.keys(),
         'pilihan_negeri': pilihan_negeri,
         'senarai_klinik': senarai_klinik,
         'pilihan_klinik': pilihan_klinik,
@@ -1423,6 +1369,7 @@ def hod_dashboard(request):
         'action_urgent_count': action_urgent_count,
         'senarai_doktor': senarai_doktor,
         'pilihan_doktor': pilihan_doktor,
+        'pilihan_doktor_username': request.hod.selected.username if request.hod.selected else '',
 
         # --- DATA SEBENAR CUSUM SHADOW MODE (HOD) ---
         'cusum_snapshots': cusum_snapshots,
@@ -1437,203 +1384,72 @@ def hod_dashboard(request):
     }
     return render(request, 'dashboard/hod_dashboard.html', context)
 
-def _compute_hba1c_cusum_surveillance(target_user, dept, pilihan_doktor):
+def _compute_hba1c_cusum_surveillance(target_user, dept, pilihan_doktor, as_of=None):
+    """CUSUM Outcome FMS daripada kitaran penilaian 183 hari yang lengkap.
+
+    Input berasingan daripada Clinical Score tahunan: semua kitaran selesai
+    sehingga ``as_of`` (termasuk rentas tahun) dipantau. ACHIEVED /
+    TARGET_REACHED = kejayaan; NOT_MET = kegagalan; OVERDUE, PENDING,
+    tidak layak dan rekod tidak sah dikecualikan. Enjin Bernoulli sedia ada
+    dikekalkan (p0=0.20, p1=0.35, watch=2.25, h=4.5, reset selepas alert).
     """
-    Enjin Pengiraan CUSUM Klinikal Berasaskan Spesifikasi KKM Indicator-1:
-    - Kriteria Inklusi: Pesakit T2DM dengan bacaan asas HbA1c > 10.0% (atau kohort T2DM tidak terkawal).
-    - Kriteria Eksklusi: T1DM, GDM / Kehamilan, Severe Mental Illness, Palliative Care.
-    - Sasaran 6 Bulan (183 hari): Pengurangan HbA1c >= 1.0% ATAU mencapai HbA1c <= 7.0%.
-    - Sasaran KKM: >= 80% pesakit layak mencapai sasaran (p0=0.20, p1=0.35, h=4.5).
-    """
-    from .cusum import CusumParameters, bernoulli_cusum
-
-    today_dt = timezone.localdate()
-    params = CusumParameters(p0=0.20, p1=0.35, h=4.5)
-
-    evaluated_cohort = []
-    pending_cohort = []
-    excluded_count = 0
-    cohort_mode_label = "Indicator-1 Cohort (Baseline HbA1c > 10.0%)"
-
-    if target_user:
-        procs = list(
-            ProcedureLog.objects.filter(officer=target_user)
-            .prefetch_related('doc_logs')
-            .order_by('procedure_date', 'id')
-        )
-
-        # Kumpulkan lawatan mengikut pesakit yang sama (patient_ref / MRN)
-        patient_groups = {}
-        for p in procs:
-            linked_docs = list(p.doc_logs.all())
-            doc_label = linked_docs[0].patient_id if linked_docs else ''
-            pt_key = p.patient_ref or doc_label or f"CASE-{p.id:04d}"
-            if pt_key not in patient_groups:
-                patient_groups[pt_key] = {
-                    'patient_ref': p.patient_ref or (doc_label.split(' (')[0].strip() if doc_label else pt_key),
-                    'visits': [],
-                }
-            patient_groups[pt_key]['visits'].append(p)
-
-        eligible_patients = []
-        for pt_key, pdata in patient_groups.items():
-            visits = pdata['visits']
-            # Semak Kriteria Eksklusi (T1DM, GDM, Severe Mental Illness, Palliative Care)
-            is_excluded = False
-            for v in visits:
-                diag_blob = f"{v.primary_diagnosis or ''} {v.procedure_name or ''}".lower()
-                comorb_list = [str(c).lower() for c in (v.comorbidities or [])]
-                if (
-                    't1dm' in diag_blob
-                    or 'type 1' in diag_blob
-                    or 'gdm' in diag_blob
-                    or 'gestational' in diag_blob
-                    or any('severe mental' in c or 'palliative' in c for c in comorb_list)
-                ):
-                    is_excluded = True
-                    break
-
-            if is_excluded:
-                excluded_count += 1
-                continue
-
-            hba1c_visits = [v for v in visits if v.hba1c_percent is not None]
-            if not hba1c_visits:
-                continue
-
-            eligible_patients.append({
-                'patient_ref': pdata['patient_ref'],
-                'hba1c_visits': hba1c_visits,
-            })
-
-        # Utamakan kohort tepat Indicator-1 (Baseline HbA1c > 10.0%);
-        # jika belum ada kes > 10.0%, nilai semua kohort T2DM tidak terkawal (HbA1c > 7.0%)
-        strict_cohort = [
-            ep for ep in eligible_patients
-            if float(ep['hba1c_visits'][0].hba1c_percent) > 10.0
-        ]
-        if strict_cohort:
-            active_cohort = strict_cohort
-            cohort_mode_label = "Indicator-1 Cohort (Baseline HbA1c > 10.0%)"
-        else:
-            active_cohort = [
-                ep for ep in eligible_patients
-                if float(ep['hba1c_visits'][0].hba1c_percent) > 7.0
-            ]
-            cohort_mode_label = "T2DM Uncontrolled Cohort (Baseline HbA1c > 7.0%)"
-
-        # Susun mengikut tarikh baseline untuk urutan siri masa CUSUM
-        active_cohort.sort(key=lambda item: (item['hba1c_visits'][0].procedure_date, item['hba1c_visits'][0].id))
-
-        for ep in active_cohort:
-            v_list = ep['hba1c_visits']
-            v_base = v_list[0]
-            base_date = v_base.procedure_date
-            base_hba1c = float(v_base.hba1c_percent)
-
-            # Cari bacaan susulan dalam tempoh 6 bulan (<= 183 hari) selepas bacaan asas
-            within_6m = [
-                v for v in v_list[1:]
-                if 0 < (v.procedure_date - base_date).days <= 183
-            ]
-            # Susulan selepas 183 hari tidak dikira sebagai kejayaan;
-            # pesakit tersebut akan ditandakan overdue di bawah.
-            followup_visits = within_6m
-
-            if followup_visits:
-                # Ambil bacaan terbaik dalam tempoh pemantauan 6 bulan
-                best_fu = min(followup_visits, key=lambda x: float(x.hba1c_percent))
-                fu_hba1c = float(best_fu.hba1c_percent)
-                reduction = round(base_hba1c - fu_hba1c, 2)
-                days_diff = (best_fu.procedure_date - base_date).days
-                achieved = (reduction >= 1.0) or (fu_hba1c <= 7.0)
-
-                evaluated_cohort.append({
-                    'patient_ref': ep['patient_ref'],
-                    'baseline_date': base_date.strftime('%d %b %Y'),
-                    'baseline_hba1c': base_hba1c,
-                    'followup_date': best_fu.procedure_date.strftime('%d %b %Y'),
-                    'followup_hba1c': fu_hba1c,
-                    'reduction': reduction,
-                    'days_diff': days_diff,
-                    'achieved': achieved,
-                    'is_failure': not achieved,
-                    'status_label': (
-                        f"Achieved (-{reduction:.1f}%)" if reduction >= 1.0
-                        else ("Target ≤7.0% Reached" if fu_hba1c <= 7.0 else f"Not Met ({reduction:+.1f}%)")
-                    ),
-                })
-            else:
-                days_elapsed = (today_dt - base_date).days
-                if days_elapsed > 183:
-                    # Melepasi 6 bulan tanpa rekod penurunan HbA1c >= 1%
-                    evaluated_cohort.append({
-                        'patient_ref': ep['patient_ref'],
-                        'baseline_date': base_date.strftime('%d %b %Y'),
-                        'baseline_hba1c': base_hba1c,
-                        'followup_date': 'Overdue (>6 Mo)',
-                        'followup_hba1c': None,
-                        'reduction': 0.0,
-                        'days_diff': days_elapsed,
-                        'achieved': False,
-                        'is_failure': True,
-                        'status_label': 'Overdue (>183 Days No 6M HbA1c)',
-                    })
-                else:
-                    pending_cohort.append({
-                        'patient_ref': ep['patient_ref'],
-                        'baseline_date': base_date.strftime('%d %b %Y'),
-                        'baseline_hba1c': base_hba1c,
-                        'days_remaining': max(0, 183 - days_elapsed),
-                    })
-
-    # Tiada data sandaran rekaan: jika DB belum mempunyai pasangan HbA1c
-    # 6 bulan, paparkan status NO EVALUATED COHORT secara jujur.
-    outcomes = [item['is_failure'] for item in evaluated_cohort]
-    cusum_res = bernoulli_cusum(outcomes, params)
-
-    numerator = sum(1 for item in evaluated_cohort if item['achieved'])
-    denominator = len(evaluated_cohort)
-    attainment_rate = round((numerator / denominator) * 100.0, 1) if denominator > 0 else 0.0
+    today_dt = as_of or timezone.localdate()
+    surveillance = get_fms_outcome_cusum(
+        target_user, as_of=today_dt,
+    )
+    params = surveillance['parameters']
+    observations = surveillance['observations']
+    steps = surveillance['steps']
+    pending_cohort = surveillance['pending_cohort']
+    numerator = surveillance['numerator']
+    denominator = surveillance['denominator']
+    attainment_rate = surveillance['attainment_rate']
+    state = surveillance['cusum_state']
 
     state_display_map = {
         'INSUFFICIENT_DATA': 'NO EVALUATED COHORT',
-        'IN_CONTROL': 'IN CONTROL (≥80% Target)',
+        'IN_CONTROL': 'IN CONTROL',
         'WATCH': 'WATCH (Drift Detected)',
         'ALERT': 'ALERT (Action Required)',
     }
-    status_text = state_display_map.get(cusum_res.state, cusum_res.state)
-    clin_drift = cusum_res.state in ('WATCH', 'ALERT')
+    status_text = state_display_map.get(state, state)
+    clin_drift = state in ('WATCH', 'ALERT')
 
-    # Lukis Carta One-Sided Bernoulli CUSUM dengan gradien warna asal (Hijau Bawah -> Kuning -> Merah Atas)
     fig = go.Figure()
-    fig.add_hline(y=params.h, line_dash="dot", line_color="#dc2626", annotation_text=f"Alert Limit (h = {params.h})")
-    fig.add_hline(y=params.watch_threshold, line_dash="dash", line_color="#d97706", annotation_text=f"Watch Threshold ({params.watch_threshold})")
-    fig.add_hline(y=0.0, line_dash="solid", line_color="#16a34a", annotation_text="Target Baseline (≥80% Achieved)")
+    fig.add_hline(y=params['h'], line_dash="dot", line_color="#dc2626", annotation_text=f"Alert Limit (h = {params['h']})")
+    fig.add_hline(y=params['watch_threshold'], line_dash="dash", line_color="#d97706", annotation_text=f"Watch Threshold ({params['watch_threshold']})")
+    fig.add_hline(y=0.0, line_dash="solid", line_color="#16a34a", annotation_text="CUSUM = 0")
 
-    if cusum_res.steps:
-        x_seq = [s.sequence for s in cusum_res.steps]
-        y_cusum = [round(s.cusum_value, 3) for s in cusum_res.steps]
+    if steps:
+        x_seq = [step['sequence'] for step in steps]
+        y_cusum = [round(step['cusum_value'], 3) for step in steps]
         hover_texts = []
-        for idx_s, step in enumerate(cusum_res.steps):
-            pt_info = evaluated_cohort[idx_s]
-            fu_txt = f"{pt_info['followup_hba1c']:.1f}%" if pt_info['followup_hba1c'] is not None else "No 6M HbA1c"
+        for step in steps:
+            fu_txt = (
+                f"{step['followup_hba1c']:.1f}%"
+                if step['followup_hba1c'] is not None
+                else "No 6M HbA1c"
+            )
             hover_texts.append(
-                f"<b>{pt_info['patient_ref']}</b><br>"
-                f"HbA1c: {pt_info['baseline_hba1c']:.1f}% → {fu_txt}<br>"
-                f"Outcome: {pt_info['status_label']}<br>"
-                f"CUSUM (S_n): {step.cusum_value:.3f}"
+                f"<b>{step['patient_ref']} (Cycle {step['cycle_no']})</b><br>"
+                f"Completed: {step['completed_date_display']}<br>"
+                f"HbA1c: {step['baseline_hba1c']:.1f}% → {fu_txt}<br>"
+                f"Outcome: {step['status_label']}<br>"
+                f"CUSUM (S_n): {step['cusum_value']:.3f}"
             )
 
         fig.add_trace(go.Scatter(
             x=x_seq,
             y=y_cusum,
             mode='lines+markers',
-            name='HbA1c Bernoulli CUSUM (S_n)',
-            line=dict(color='#150a35', width=3.5, shape='spline'),
+            name='Outcome Bernoulli CUSUM (S_n)',
+            line=dict(color='#150a35', width=3.5, shape='linear'),
             marker=dict(
                 size=10,
-                color=['#dc2626' if s.is_failure else '#16a34a' for s in cusum_res.steps],
+                color=[
+                    '#dc2626' if step['is_failure'] else '#16a34a'
+                    for step in steps
+                ],
                 line=dict(color='white', width=2),
             ),
             fill='tozeroy',
@@ -1643,19 +1459,22 @@ def _compute_hba1c_cusum_surveillance(target_user, dept, pilihan_doktor):
         ))
         y_top = max(5.2, max(y_cusum) + 0.8)
     else:
-        fig.add_trace(go.Scatter(
-            x=["Awaiting 6M Follow-Up"], y=[0.0], mode='markers',
-            marker=dict(size=9, color='#94a3b8'), name='Awaiting Follow-Up'
-        ))
+        fig.add_annotation(
+            x=0.5, y=0.5, xref='paper', yref='paper', showarrow=False,
+            text='Awaiting follow-up' if pending_cohort else 'No evaluated cohort',
+        )
         y_top = 5.2
 
+    reporting_label = surveillance['reporting_period_label']
     fig.update_layout(
         title=dict(
-            text=f"<b>HbA1c ≥1% Reduction CUSUM Surveillance • {pilihan_doktor}</b><br>"
-                 f"<span style='font-size:11px; color:#6f628b;'>KKM Indicator-1: Optimization of Diabetic Control (6-Month Window • Target ≥80%)</span>",
+            text=f"<b>HbA1c Outcome CUSUM Surveillance • {pilihan_doktor}</b><br>"
+                 f"<span style='font-size:11px; color:#6f628b;'>"
+                 f"Completed 183-day assessment cycles • Surveillance period: "
+                 f"{reporting_label} • KKM benchmark ≥80%</span>",
             font=dict(size=14, color="#150a35"),
         ),
-        xaxis_title="Sequential Evaluated Diabetic Patients (N)",
+        xaxis_title="Sequential Completed Assessment Cycles (N)",
         yaxis_title="HbA1c Failure CUSUM (S_n)",
         height=330,
         margin=dict(t=55, l=45, r=25, b=45),
@@ -1671,20 +1490,40 @@ def _compute_hba1c_cusum_surveillance(target_user, dept, pilihan_doktor):
         'chart_html': chart_html,
         'numerator': numerator,
         'denominator': denominator,
+        'observation_count': denominator,
         'attainment_rate': attainment_rate,
         'status_text': status_text,
-        'cusum_state': cusum_res.state,
-        'cusum_value': round(cusum_res.cusum_value, 3),
+        'cusum_state': state,
+        'cusum_value': surveillance['cusum_value'],
+        'historical_alert_count': surveillance['historical_alert_count'],
+        'historical_peak': surveillance['historical_peak'],
+        'last_alert_date': surveillance['last_alert_date'],
+        'last_alert_date_display': surveillance['last_alert_date_display'],
+        'reporting_period_start': surveillance['reporting_period_start'],
+        'reporting_period_end': surveillance['reporting_period_end'],
+        'reporting_period_start_display': surveillance[
+            'reporting_period_start_display'
+        ],
+        'reporting_period_end_display': surveillance[
+            'reporting_period_end_display'
+        ],
+        'reporting_period_label': reporting_label,
         'clin_drift': clin_drift,
-        'evaluated_cohort': evaluated_cohort,
+        'evaluated_cohort': observations,
         'pending_cohort': pending_cohort,
-        'excluded_count': excluded_count,
-        'cohort_mode_label': cohort_mode_label,
+        'excluded_count': surveillance['excluded_count'],
+        'excluded_cycle_count': surveillance['excluded_cycle_count'],
+        'pending_count': surveillance['pending_count'],
+        'unresolved_legacy_exclusions': surveillance[
+            'unresolved_legacy_exclusions'
+        ],
+        'cohort_mode_label': surveillance['cohort_mode_label'],
+        'parameters': params,
     }
 
 
 # --- LOGIK MODUL KLINIKAL (CTS / FMS) LENGKAP ---
-@login_required(login_url='/login/')
+@hod_required
 def cts_view(request):
     
     if request.method == 'POST':
@@ -1692,15 +1531,11 @@ def cts_view(request):
 
         # 1. Hantar Feedback / Peringatan SLA / Spot Audit ke Staf
         if form_type == 'send_hod_feedback':
-            target_username = (request.POST.get('target_username') or '').strip()
             message_content = (request.POST.get('message_text') or '').strip()
             mod_ref = (request.POST.get('module_ref') or 'Clinical Excellence').strip()
             severity = (request.POST.get('severity') or 'WARNING').strip()
 
-            clean_target = target_username.replace("🟢", "").replace("Dr.", "").split(" (")[0].strip()
-            target_user = User.objects.filter(username__icontains=clean_target).first()
-            if not target_user:
-                target_user = User.objects.filter(first_name__icontains=clean_target).first()
+            target_user = request.hod.recipient()
 
             if target_user and message_content:
                 HODFeedback.objects.create(
@@ -1720,8 +1555,7 @@ def cts_view(request):
 
         # 2. Pengesahan Rekod Klinikal / Prosedur oleh HOD
         elif form_type == 'verify_procedure_log':
-            proc_id = _parse_int(request.POST.get('procedure_id'), 0)
-            proc_obj = ProcedureLog.objects.filter(id=proc_id).first()
+            proc_obj = request.hod.record(ProcedureLog, 'procedure_id')
             if proc_obj and not proc_obj.is_verified:
                 proc_obj.is_verified = True
                 proc_obj.hod_verifier = request.user
@@ -1736,12 +1570,11 @@ def cts_view(request):
 
         # 3. Kelulusan / Penolakan Tuntutan CPD (myCPD 2.0) oleh HOD
         elif form_type == 'review_cpd_claim':
-            claim_id = _parse_int(request.POST.get('claim_id'), 0)
             decision = (request.POST.get('decision') or '').strip().upper()
             rejection_reason = (request.POST.get('rejection_reason') or '').strip()
-            claim_obj = CPDClaim.objects.filter(id=claim_id).first()
+            claim_obj = request.hod.record(CPDClaim, 'claim_id')
 
-            if claim_obj and decision in ('APPROVED', 'REJECTED'):
+            if claim_obj.status == 'PENDING' and decision in ('APPROVED', 'REJECTED'):
                 claim_obj.status = decision
                 claim_obj.verified_by = request.user
                 claim_obj.verified_at = timezone.now()
@@ -1758,10 +1591,9 @@ def cts_view(request):
 
         # 4. Pengesahan Rekod Audit Polisi oleh HOD
         elif form_type == 'verify_policy_declaration':
-            decl_id = _parse_int(request.POST.get('declaration_id'), 0)
             hod_remarks = (request.POST.get('hod_remarks') or '').strip()
-            decl_obj = PolicyDeclaration.objects.filter(id=decl_id).first()
-            if decl_obj:
+            decl_obj = request.hod.record(PolicyDeclaration, 'declaration_id')
+            if not decl_obj.is_verified:
                 decl_obj.is_verified = True
                 if hod_remarks:
                     decl_obj.hod_remarks = hod_remarks
@@ -1771,45 +1603,126 @@ def cts_view(request):
                 messages.error(request, "❌ Rekod audit polisi tidak ditemui.")
             return redirect(request.get_full_path())
 
+        # 5. Semakan HOD bagi Justifikasi Klinikal FMS (skop HOD sahaja)
+        elif form_type == 'review_clinical_justification':
+            decision = (request.POST.get('decision') or '').strip().upper()
+            comment = (request.POST.get('review_comment') or '').strip()
+            valid_decisions = {
+                code for code, _label in CLINICAL_JUSTIFICATION_REVIEW_CHOICES
+                if code != 'PENDING'
+            }
+            justification = request.hod.record(
+                ClinicalJustification, 'justification_id',
+            )
+            if decision not in valid_decisions:
+                messages.error(request, "❌ Keputusan semakan justifikasi tidak sah.")
+            elif justification.review_status not in ('PENDING', 'NEEDS_MORE_INFO'):
+                messages.error(request, "❌ Justifikasi ini telah dimuktamadkan.")
+            elif decision in ('NEEDS_MORE_INFO', 'REJECTED') and not comment:
+                messages.error(
+                    request,
+                    "❌ Komen HOD diperlukan untuk permintaan maklumat lanjut atau penolakan.",
+                )
+            else:
+                try:
+                    justification.review_status = decision
+                    justification.reviewed_by = request.user
+                    justification.reviewed_at = timezone.now()
+                    justification.review_comment = comment
+                    justification.save()
+                    messages.success(
+                        request,
+                        f"✅ Justifikasi klinikal {justification.patient_ref} "
+                        f"(kitaran {justification.cycle_no}) dikemas kini: "
+                        f"{justification.get_review_status_display()}.",
+                    )
+                except ValidationError as exc:
+                    messages.error(
+                        request,
+                        f"❌ {exc.messages[0] if exc.messages else exc}",
+                    )
+            return redirect(request.get_full_path())
+
+        # 6. Rekod pengecualian klinikal prospektif oleh HOD
+        elif form_type == 'record_clinical_exclusion':
+            try:
+                target_user = request.hod.recipient()
+                patient_ref = _required_text(
+                    request.POST.get('patient_ref'),
+                    'Rujukan pesakit',
+                    max_length=64,
+                )
+                reason = (request.POST.get('reason') or '').strip().upper()
+                valid_reasons = {
+                    code for code, _label in CLINICAL_EXCLUSION_REASON_CHOICES
+                }
+                if reason not in valid_reasons:
+                    raise ValidationError('Sebab pengecualian tidak sah.')
+                effective_from = _parse_date_value(
+                    request.POST.get('effective_from'),
+                )
+                if effective_from is None:
+                    raise ValidationError('Tarikh kuat kuasa diperlukan.')
+                if not ProcedureLog.objects.filter(
+                    officer=target_user, patient_ref=patient_ref,
+                ).exists():
+                    raise ValidationError(
+                        'Rujukan pesakit tidak ditemui bagi pegawai ini.'
+                    )
+                ClinicalExclusion.objects.create(
+                    officer=target_user,
+                    patient_ref=patient_ref,
+                    reason=reason,
+                    effective_from=effective_from,
+                    recorded_by=request.user,
+                )
+                messages.success(
+                    request,
+                    f"✅ Pengecualian klinikal {patient_ref} direkodkan "
+                    f"(berkuat kuasa {effective_from.strftime('%d %b %Y')}); "
+                    "menunggu pengesahan.",
+                )
+            except ValidationError as exc:
+                messages.error(
+                    request,
+                    f"❌ {exc.messages[0] if exc.messages else exc}",
+                )
+            return redirect(request.get_full_path())
+
+        # 7. Pengesahan pengecualian klinikal oleh HOD dalam skop
+        elif form_type == 'verify_clinical_exclusion':
+            exclusion = request.hod.record(ClinicalExclusion, 'exclusion_id')
+            if exclusion.verified_by_id and exclusion.verified_at:
+                messages.info(request, "ℹ️ Pengecualian ini telah disahkan sebelum ini.")
+            else:
+                try:
+                    exclusion.verified_by = request.user
+                    exclusion.verified_at = timezone.now()
+                    exclusion.save()
+                    messages.success(
+                        request,
+                        f"✅ Pengecualian klinikal {exclusion.patient_ref} disahkan "
+                        f"(berkuat kuasa {exclusion.effective_from.strftime('%d %b %Y')}).",
+                    )
+                except ValidationError as exc:
+                    messages.error(
+                        request,
+                        f"❌ {exc.messages[0] if exc.messages else exc}",
+                    )
+            return redirect(request.get_full_path())
+
     sub_module = request.GET.get('sub_module', 'Clinical')
     active_tab = request.GET.get('tab', 'Skills')
-    
-    # Utamakan Jabatan dari Profil Pengguna berbanding parameter URL
-    if hasattr(request.user, 'profile') and request.user.profile.department:
-        dept = request.user.profile.department
-    else:
-        dept = request.GET.get('dept', 'FMS')
 
-    # === LOGIK SKOP HOD ===
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
-    hod_state = getattr(request.user.profile, 'assigned_state', None)
-    hod_facility = getattr(request.user.profile, 'assigned_facility', None)
-
-    # --- 1. TAPIS NEGERI ---
-    senarai_negeri = list(STATE_CENTERS.keys())
-    if hod_scope in ['FACILITY', 'STATE'] and hod_state:
-        pilihan_negeri = hod_state
-    else:
-        pilihan_negeri = request.GET.get('state', 'All States')
-
-    # --- 2. TAPIS KLINIK ---
-    if pilihan_negeri == "All States":
-        klinik_tersedia = MOCK_KLINIK
-    else:
-        klinik_tersedia = [k for k in MOCK_KLINIK if k["state"] == pilihan_negeri]
-
-    nama_klinik_list = [k["name"] for k in klinik_tersedia]
-    senarai_klinik = ["All Clinics"] + nama_klinik_list
-
-    if hod_scope == 'FACILITY' and hod_facility:
-        pilihan_klinik = hod_facility
-        # Tapis supaya senarai doktor hanya dari hospital ini
-        klinik_tersedia = [k for k in klinik_tersedia if k["name"] == pilihan_klinik]
-    else:
-        pilihan_klinik = request.GET.get('clinic', 'All Clinics')
-        if pilihan_klinik not in senarai_klinik:
-            pilihan_klinik = 'All Clinics'
-            
+    dept = request.user.profile.department
+    hod_scope = request.user.profile.hod_scope
+    hod_state = request.user.profile.assigned_state
+    hod_facility = request.user.profile.assigned_facility
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers)
+    klinik_tersedia = request.hod.sites(clinics)
+    senarai_klinik = ['All Clinics'] + [site['name'] for site in klinik_tersedia]
     is_facility_locked = (hod_scope == 'FACILITY')
     is_state_locked = (hod_scope == 'STATE')
     
@@ -1820,9 +1733,7 @@ def cts_view(request):
     hod_facility_label = _hod_scope_label(hod_scope, hod_state, hod_facility)
 
     # --- 3. PICKER DOKTOR: STAF SEBENAR SAHAJA (TIADA MOCK) ---
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    senarai_doktor, staff_by_label = request.hod.picker
     staff_list = list(staff_by_label.values())
     _, hod_summaries = _build_hod_module_scorecards(
         staff_list,
@@ -1831,9 +1742,7 @@ def cts_view(request):
         },
     )
 
-    pilihan_doktor = request.GET.get('officer')
-    if not pilihan_doktor or pilihan_doktor not in senarai_doktor:
-        pilihan_doktor = senarai_doktor[0] if senarai_doktor else "Tiada Pegawai"
+    pilihan_doktor = request.hod.label
 
     # --- PENGIRAAN STATISTIK DINAMIK (DATA SEBENAR) ---
     active_facilities = len(klinik_tersedia) if pilihan_klinik == "All Clinics" else 1
@@ -1861,16 +1770,16 @@ def cts_view(request):
     peer_text = ""
     peer_css_class = ""
 
-    target_user = staff_by_label.get(pilihan_doktor)
-    if not target_user:
-        doc_username_clean = pilihan_doktor.replace("🟢", "").replace("Dr.", "").split(" (")[0].strip()
-        target_user = User.objects.filter(username__icontains=doc_username_clean).first()
-        if not target_user:
-            target_user = User.objects.filter(first_name__icontains=doc_username_clean).first()
+    target_user = request.hod.selected
 
     # Pembolehubah Konteks 4 Tab Clinical HOD
     pending_procedures = []
+    pending_procedure_count = 0
     recent_procedures = []
+    clinical_justifications = []
+    pending_justifications = []
+    clinical_exclusions = []
+    exclusion_patient_refs = []
     clin_cusum_drift = False
     doc_metrics = {
         'total_entries': 0,
@@ -1910,8 +1819,55 @@ def cts_view(request):
     if active_tab == 'Skills':
         if target_user:
             all_procs_qs = ProcedureLog.objects.filter(officer=target_user).order_by('procedure_date', 'id')
-            pending_procedures = list(all_procs_qs.filter(is_verified=False).order_by('-procedure_date', '-id')[:10])
+            pending_qs = all_procs_qs.filter(is_verified=False)
+            pending_procedure_count = pending_qs.count()
+            pending_procedures = list(pending_qs.order_by('-procedure_date', '-id')[:10])
             recent_procedures = list(all_procs_qs.order_by('-procedure_date', '-id')[:8])
+
+            today_local = timezone.localdate()
+            visits_by_ref = {}
+            for proc in all_procs_qs.exclude(clinical_domain='CTS'):
+                ref = proc.patient_ref or f'CASE-{proc.id:04d}'
+                visits_by_ref.setdefault(ref, []).append(proc)
+            clinical_justifications = list(
+                ClinicalJustification.objects.filter(officer=target_user)
+                .select_related('baseline_visit', 'reviewed_by')
+                .order_by('-created_at', '-id')
+            )
+            for item in clinical_justifications:
+                monitoring = get_fms_patient_monitoring(
+                    visits_by_ref.get(item.patient_ref, []),
+                    as_of=today_local,
+                )
+                cycle = next((
+                    cycle_entry
+                    for cycle_entry in monitoring['cycles']
+                    if cycle_entry['baseline_visit_id'] == item.baseline_visit_id
+                    and cycle_entry['cycle_no'] == item.cycle_no
+                ), None)
+                item.actual_outcome_status = (
+                    cycle['status'] if cycle else 'UNAVAILABLE'
+                )
+                item.actual_outcome_label = (
+                    cycle['status_label'] if cycle else 'Cycle unavailable'
+                )
+                item.actual_outcome_achieved = (
+                    cycle['achieved'] if cycle else None
+                )
+            pending_justifications = [
+                item for item in clinical_justifications
+                if item.review_status in ('PENDING', 'NEEDS_MORE_INFO')
+            ]
+            clinical_exclusions = list(
+                ClinicalExclusion.objects.filter(officer=target_user)
+                .select_related('recorded_by', 'verified_by')
+                .order_by('-created_at', '-id')
+            )
+            exclusion_patient_refs = sorted({
+                ref for ref in all_procs_qs.exclude(patient_ref='')
+                .values_list('patient_ref', flat=True).distinct()
+                if ref
+            })
 
         hba1c_cusum_data = _compute_hba1c_cusum_surveillance(target_user, dept, pilihan_doktor)
         chart_html = hba1c_cusum_data['chart_html']
@@ -2205,6 +2161,7 @@ def cts_view(request):
         'hod_scope': hod_scope,
         'senarai_doktor': senarai_doktor,
         'pilihan_doktor': pilihan_doktor,
+        'staff_options': staff_by_label.items(),
         'pilihan_doktor_username': (
             target_user.username if target_user else ''
         ),
@@ -2228,7 +2185,17 @@ def cts_view(request):
         'fms_prestasi': locals().get('fms_prestasi', ''),
         'hba1c_cusum_data': hba1c_cusum_data,
         'pending_procedures': pending_procedures,
+        'pending_procedure_count': pending_procedure_count,
         'recent_procedures': recent_procedures,
+        'clinical_justifications': clinical_justifications,
+        'pending_justifications': pending_justifications,
+        'clinical_exclusions': clinical_exclusions,
+        'exclusion_patient_refs': exclusion_patient_refs,
+        'exclusion_reason_choices': CLINICAL_EXCLUSION_REASON_CHOICES,
+        'justification_review_choices': [
+            choice for choice in CLINICAL_JUSTIFICATION_REVIEW_CHOICES
+            if choice[0] != 'PENDING'
+        ],
         'clin_cusum_drift': clin_cusum_drift,
         'doc_metrics': doc_metrics,
         'policy_review': policy_review,
@@ -2246,14 +2213,13 @@ def cts_view(request):
 # ==========================================
 # MODUL OPERASIONAL
 # ==========================================
-@login_required(login_url='/login/')
+@hod_required
 def operational_view(request):
     if request.method == 'POST':
         form_type = (request.POST.get('form_type') or '').strip()
 
         if form_type == 'verify_innovation_project':
-            project_id = _parse_int(request.POST.get('project_id'), 0)
-            proj = InnovationProject.objects.filter(id=project_id).select_related('officer').first()
+            proj = request.hod.record(InnovationProject, 'project_id')
             if proj and not proj.is_verified:
                 proj.is_verified = True
                 proj.verified_by = request.user
@@ -2270,15 +2236,11 @@ def operational_view(request):
             return redirect(request.get_full_path())
 
         elif form_type == 'send_hod_feedback':
-            target_username = (request.POST.get('target_username') or '').strip()
             message_content = (request.POST.get('message_text') or '').strip()
             mod_ref = (request.POST.get('module_ref') or 'Operational Excellence').strip()
             severity = (request.POST.get('severity') or 'WARNING').strip()
 
-            clean_target = target_username.replace("🟢", "").replace("Dr.", "").split(" (")[0].strip()
-            target_user = User.objects.filter(username__icontains=clean_target).first()
-            if not target_user:
-                target_user = User.objects.filter(first_name__icontains=clean_target).first()
+            target_user = request.hod.recipient()
 
             if target_user and message_content:
                 HODFeedback.objects.create(
@@ -2296,42 +2258,16 @@ def operational_view(request):
     sub_module = request.GET.get('sub_module', 'Operational')
     active_tab = request.GET.get('tab', 'Productivity')
     
-    # Utamakan Jabatan dari Profil Pengguna berbanding parameter URL
-    if hasattr(request.user, 'profile') and request.user.profile.department:
-        dept = request.user.profile.department
-    else:
-        dept = request.GET.get('dept', 'FMS')
-    
-    # === LOGIK SKOP HOD ===
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
-    hod_state = getattr(request.user.profile, 'assigned_state', None)
-    hod_facility = getattr(request.user.profile, 'assigned_facility', None)
-
-    # --- 1. TAPIS NEGERI ---
-    senarai_negeri = list(STATE_CENTERS.keys())
-    if hod_scope in ['FACILITY', 'STATE'] and hod_state:
-        pilihan_negeri = hod_state
-    else:
-        pilihan_negeri = request.GET.get('state', 'All States')
-
-    # --- 2. TAPIS KLINIK ---
-    if pilihan_negeri == "All States":
-        klinik_tersedia = MOCK_KLINIK
-    else:
-        klinik_tersedia = [k for k in MOCK_KLINIK if k["state"] == pilihan_negeri]
-
-    nama_klinik_list = [k["name"] for k in klinik_tersedia]
-    senarai_klinik = ["All Clinics"] + nama_klinik_list
-
-    if hod_scope == 'FACILITY' and hod_facility:
-        pilihan_klinik = hod_facility
-        klinik_tersedia = [k for k in klinik_tersedia if k["name"] == pilihan_klinik]
-    else:
-        pilihan_klinik = request.GET.get('clinic', 'All Clinics')
-        if pilihan_klinik not in senarai_klinik:
-            pilihan_klinik = 'All Clinics'
-            
-    is_facility_locked = (hod_scope == 'FACILITY')
+    dept = request.user.profile.department
+    hod_scope = request.user.profile.hod_scope
+    hod_state = request.user.profile.assigned_state
+    hod_facility = request.user.profile.assigned_facility
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers)
+    klinik_tersedia = request.hod.sites(clinics)
+    senarai_klinik = ['All Clinics'] + [site['name'] for site in klinik_tersedia]
+    is_facility_locked = request.hod.facility_locked
     is_state_locked = (hod_scope == 'STATE')
     
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip()
@@ -2340,18 +2276,14 @@ def operational_view(request):
     hod_facility_label = _hod_scope_label(hod_scope, hod_state, hod_facility)
 
     # --- 3. TAPIS DOKTOR & KIRA STATISTIK (USER SEBENAR) ---
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    senarai_doktor, staff_by_label = request.hod.picker
     semua_markah = [
         calculate_pri_score(staf).get('pri_score', 85)
         for staf in staff_by_label.values()
     ]
 
-    pilihan_doktor = request.GET.get('officer')
-    if not pilihan_doktor or pilihan_doktor not in senarai_doktor:
-        pilihan_doktor = senarai_doktor[0] if senarai_doktor else "Tiada Pegawai"
-    selected_staff = staff_by_label.get(pilihan_doktor)
+    pilihan_doktor = request.hod.label
+    selected_staff = request.hod.selected
 
     # --- PENGIRAAN STATISTIK DINAMIK ---
     active_facilities = len(klinik_tersedia) if pilihan_klinik == "All Clinics" else 1
@@ -2568,6 +2500,7 @@ def operational_view(request):
         'pilihan_klinik': pilihan_klinik,       
         'senarai_doktor': senarai_doktor,
         'pilihan_doktor': pilihan_doktor,
+        'staff_options': staff_by_label.items(),
         'pilihan_doktor_username': (
             selected_staff.username if selected_staff else ''
         ),
@@ -2598,14 +2531,13 @@ def operational_view(request):
 # ==========================================
 # MODUL INTERPERSONAL
 # ==========================================
-@login_required(login_url='/login/')
+@hod_required
 def interpersonal_view(request):
     if request.method == 'POST':
         form_type = (request.POST.get('form_type') or '').strip()
 
         if form_type == 'verify_mentorship_session':
-            session_id = _parse_int(request.POST.get('session_id'), 0)
-            session_obj = MentorshipSession.objects.filter(id=session_id).select_related('mentor').first()
+            session_obj = request.hod.record(MentorshipSession, 'session_id', owner='mentor')
             if session_obj and not session_obj.is_verified:
                 session_obj.is_verified = True
                 session_obj.verified_by = request.user
@@ -2622,8 +2554,7 @@ def interpersonal_view(request):
             return redirect(request.get_full_path())
 
         elif form_type == 'verify_all_mentorship_sessions':
-            target_username = (request.POST.get('target_username') or '').strip()
-            target_doc = User.objects.filter(username=target_username).first()
+            target_doc = request.hod.recipient()
             if target_doc:
                 pending_qs = MentorshipSession.objects.filter(
                     mentor=target_doc,
@@ -2644,15 +2575,11 @@ def interpersonal_view(request):
             return redirect(request.get_full_path())
 
     if request.method == 'POST' and (request.POST.get('form_type') or '').strip() == 'send_hod_feedback':
-        target_username = (request.POST.get('target_username') or '').strip()
         message_content = (request.POST.get('message_text') or '').strip()
         mod_ref = (request.POST.get('module_ref') or 'Interpersonal Excellence').strip()
         severity = (request.POST.get('severity') or 'INFO').strip()
 
-        clean_target = target_username.replace("🟢", "").replace("Dr.", "").split(" (")[0].strip()
-        target_user = User.objects.filter(username__icontains=clean_target).first()
-        if not target_user:
-            target_user = User.objects.filter(first_name__icontains=clean_target).first()
+        target_user = request.hod.recipient()
 
         if target_user and message_content:
             HODFeedback.objects.create(
@@ -2670,42 +2597,16 @@ def interpersonal_view(request):
     sub_module = request.GET.get('sub_module', 'Interpersonal')
     active_tab = request.GET.get('tab', 'Patient')
     
-    # Utamakan Jabatan dari Profil Pengguna berbanding parameter URL
-    if hasattr(request.user, 'profile') and request.user.profile.department:
-        dept = request.user.profile.department
-    else:
-        dept = request.GET.get('dept', 'FMS')
-    
-    # === LOGIK SKOP HOD ===
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
-    hod_state = getattr(request.user.profile, 'assigned_state', None)
-    hod_facility = getattr(request.user.profile, 'assigned_facility', None)
-
-    # --- 1. TAPIS NEGERI ---
-    senarai_negeri = list(STATE_CENTERS.keys())
-    if hod_scope in ['FACILITY', 'STATE'] and hod_state:
-        pilihan_negeri = hod_state
-    else:
-        pilihan_negeri = request.GET.get('state', 'All States')
-
-    # --- 2. TAPIS KLINIK ---
-    if pilihan_negeri == "All States":
-        klinik_tersedia = MOCK_KLINIK
-    else:
-        klinik_tersedia = [k for k in MOCK_KLINIK if k["state"] == pilihan_negeri]
-
-    nama_klinik_list = [k["name"] for k in klinik_tersedia]
-    senarai_klinik = ["All Clinics"] + nama_klinik_list
-
-    if hod_scope == 'FACILITY' and hod_facility:
-        pilihan_klinik = hod_facility
-        klinik_tersedia = [k for k in klinik_tersedia if k["name"] == pilihan_klinik]
-    else:
-        pilihan_klinik = request.GET.get('clinic', 'All Clinics')
-        if pilihan_klinik not in senarai_klinik:
-            pilihan_klinik = 'All Clinics'
-            
-    is_facility_locked = (hod_scope == 'FACILITY')
+    dept = request.user.profile.department
+    hod_scope = request.user.profile.hod_scope
+    hod_state = request.user.profile.assigned_state
+    hod_facility = request.user.profile.assigned_facility
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers)
+    klinik_tersedia = request.hod.sites(clinics)
+    senarai_klinik = ['All Clinics'] + [site['name'] for site in klinik_tersedia]
+    is_facility_locked = request.hod.facility_locked
     is_state_locked = (hod_scope == 'STATE')
     
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip()
@@ -2714,18 +2615,14 @@ def interpersonal_view(request):
     hod_facility_label = _hod_scope_label(hod_scope, hod_state, hod_facility)
 
     # --- 3. TAPIS DOKTOR & KIRA STATISTIK (USER SEBENAR) ---
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    senarai_doktor, staff_by_label = request.hod.picker
     semua_markah = [
         calculate_pri_score(staf).get('pri_score', 85)
         for staf in staff_by_label.values()
     ]
 
-    pilihan_doktor = request.GET.get('officer')
-    if not pilihan_doktor or pilihan_doktor not in senarai_doktor:
-        pilihan_doktor = senarai_doktor[0] if senarai_doktor else "Tiada Pegawai"
-    selected_staff = staff_by_label.get(pilihan_doktor)
+    pilihan_doktor = request.hod.label
+    selected_staff = request.hod.selected
 
     # ==========================================
     # LOGIK INTEGRASI MyPSQ HOD (ROLLING 3-MONTH SURVEILLANCE - DATA HONESTY)
@@ -2989,6 +2886,7 @@ def interpersonal_view(request):
         'pilihan_klinik': pilihan_klinik,       
         'senarai_doktor': senarai_doktor,
         'pilihan_doktor': pilihan_doktor,
+        'staff_options': staff_by_label.items(),
         'pilihan_doktor_username': (
             selected_staff.username if selected_staff else ''
         ),
@@ -3253,6 +3151,11 @@ CTS_CORONARY_ANATOMY = (
 )
 CTS_NYHA_CLASSES = ('I', 'II', 'III', 'IV')
 FMS_DURATION_ILLNESS = (
+    'Newly Diagnosed (<1 Year)',
+    '1–5 Years',
+    'More than 5–10 Years',
+    'More than 10 Years',
+    # Legacy labels retained for stored-record and POST compatibility.
     'Newly Diagnosed (< 1 Year)',
     '1 - 5 Years',
     '> 5 Years',
@@ -3388,19 +3291,12 @@ def _required_float(value, label, minimum=None, maximum=None):
     return parsed
 
 
-def _optional_float(value, label):
+def _optional_float(value, label, minimum=None, maximum=None):
     """Tukar input optional kepada float; kosong menjadi None."""
     raw = (value or '').strip()
     if not raw:
         return None
-    try:
-        parsed = float(raw)
-    except (TypeError, ValueError):
-        raise ValidationError(f'{label} mesti nombor yang sah.') from None
-
-    if not math.isfinite(parsed):
-        raise ValidationError(f'{label} mesti nombor yang sah.')
-    return parsed
+    return _required_float(raw, label, minimum, maximum)
 
 
 def _required_date(value, label):
@@ -3504,6 +3400,17 @@ def _normalise_comorbidities(values, allowed):
     return [option for option in allowed if option in selected]
 
 
+def _demo_fms_facilities(profile):
+    """None preserves the standard form. An empty demo assignment fails closed."""
+    if directory_source() != 'synthetic':
+        return None
+    return tuple(
+        site['name'] for site in clinic_directory()[0]
+        if profile.department == 'FMS' and site['state'] == profile.assigned_state
+        and site['name'] == profile.assigned_facility
+    )
+
+
 def _save_clinical_procedure(request, form_type, profile):
     """Validasi dan simpan satu rekod klinikal CTS/FMS."""
     if form_type == 'skills':
@@ -3515,6 +3422,9 @@ def _save_clinical_procedure(request, form_type, profile):
     else:
         clinical_domain = 'CTS' if form_type == 'skills_cts' else 'FMS'
 
+    if profile.department in {'FMS', 'CTS'} and profile.department != clinical_domain:
+        raise ValidationError('Borang klinikal tidak sepadan dengan kepakaran profil.')
+
     procedure_date = _required_date(
         request.POST.get('procedure_date'),
         'Tarikh prosedur',
@@ -3524,6 +3434,8 @@ def _save_clinical_procedure(request, form_type, profile):
     raw_mrn = (request.POST.get('patient_id') or '').strip()
     hashed_ref = _hash_patient_ref(raw_nric or raw_mrn) if (raw_nric or raw_mrn) else None
 
+    is_followup = False
+    patient_token = None
     if clinical_domain == 'CTS':
         score_val = _required_float(
             request.POST.get('score'),
@@ -3596,9 +3508,35 @@ def _save_clinical_procedure(request, form_type, profile):
         ed_screening = None
         dietitian_referral_date = None
     else:
+        raw_ccms_id = _optional_text(
+            request.POST.get('patient_ccms_id'), max_length=50,
+        )
+        raw_tpc_id = _optional_text(
+            request.POST.get('patient_tpc_id'), max_length=50,
+        )
+        if not raw_nric or not normalise_patient_identifier(raw_nric):
+            raise ValidationError('No. NRIC wajib diisi.')
+        if raw_ccms_id:
+            raise ValidationError(
+                'CCMS ID belum dapat disimpan tanpa perubahan skema. '
+                'Sila kosongkan medan CCMS ID.'
+            )
+        if raw_tpc_id:
+            raise ValidationError(
+                'TPC ID belum dapat disimpan tanpa perubahan skema. '
+                'Sila kosongkan medan TPC ID.'
+            )
+
+        demo_sites = _demo_fms_facilities(profile)
+        # The shared date parser accepts timestamp prefixes. FMS uses date inputs.
+        for field in ('procedure_date', 'fundus_date', 'foot_exam_date', 'ecg_date',
+                      'cxr_date', 'fatty_liver_date', 'dietitian_referral_date'):
+            raw_date = (request.POST.get(field) or '').strip()
+            if raw_date and not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', raw_date):
+                raise ValidationError('Gunakan format tarikh YYYY-MM-DD.')
         facility = _required_choice(
             request.POST.get('facility'),
-            FMS_FACILITIES,
+            FMS_FACILITIES if demo_sites is None else demo_sites,
             'Clinic Location',
         )
         proc_name = _required_choice(
@@ -3620,16 +3558,22 @@ def _save_clinical_procedure(request, form_type, profile):
         )
         hba1c_percent = _optional_float(
             request.POST.get('hba1c_percent'),
-            'HbA1c',
+            'HbA1c', minimum=0,
         )
         ldl_mmol_l = _optional_float(
             request.POST.get('ldl_mmol_l'),
-            'LDL Cholesterol',
+            'LDL Cholesterol', minimum=0,
         )
 
         # Renal Profile & Complication Screening Data
-        serum_creatinine = _optional_float(request.POST.get('serum_creatinine'), 'Serum Creatinine')
-        egfr = _optional_float(request.POST.get('egfr'), 'eGFR')
+        serum_creatinine = _optional_float(request.POST.get('serum_creatinine'), 'Serum Creatinine', 10, 1500)
+        egfr = _optional_float(request.POST.get('egfr'), 'eGFR', 1, 200)
+        for label, reading, precision in (
+            ('HbA1c', hba1c_percent, 1), ('LDL', ldl_mmol_l, 1),
+            ('Serum Creatinine', serum_creatinine, 0), ('eGFR', egfr, 1),
+        ):
+            if reading is not None and round(reading, precision) != reading:
+                raise ValidationError(f'{label} membenarkan maksimum {precision} tempat perpuluhan.')
         ckd_stage = _optional_text(request.POST.get('ckd_stage'), max_length=30)
         urine_microalbumin = _optional_text(request.POST.get('urine_microalbumin'), max_length=30)
 
@@ -3647,26 +3591,67 @@ def _save_clinical_procedure(request, form_type, profile):
         ed_screening = _optional_text(request.POST.get('ed_screening'), max_length=30)
         dietitian_referral_date = _optional_date(request.POST.get('dietitian_referral_date'), 'Dietitian Referral Date')
 
-        # Kesan sama ada pesakit ini ialah 1st Visit (Baseline) atau 2nd+ Visit (Follow-Up)
-        has_prior_visit = False
-        if hashed_ref and ProcedureLog.objects.filter(officer=request.user, patient_ref=hashed_ref).exists():
-            has_prior_visit = True
-        elif raw_mrn:
-            prior_doc = (
-                DocumentationLog.objects.filter(
-                    officer=request.user,
-                    patient_id__istartswith=raw_mrn,
-                    procedure__isnull=False,
-                )
-                .select_related('procedure')
-                .first()
-            )
-            if prior_doc:
-                has_prior_visit = True
-                if prior_doc.procedure and prior_doc.procedure.patient_ref:
-                    hashed_ref = prior_doc.procedure.patient_ref
+        # NRIC ialah pengenal utama. MRN/token sedia ada dikekalkan untuk
+        # keserasian carian dan lawatan susulan.
+        owned = ProcedureLog.objects.filter(officer=request.user, clinical_domain='FMS')
+        nric_tokens = patient_lookup_tokens(raw_nric)
+        nric_matches = set(
+            owned.filter(patient_ref__in=nric_tokens)
+            .order_by().values_list('patient_ref', flat=True).distinct()[:2]
+        )
+        if len(nric_matches) > 1:
+            raise ValidationError('Rujukan pesakit tidak dapat disahkan.')
 
-        is_followup = has_prior_visit or (request.POST.get('is_followup_visit') or '').strip() == '1'
+        token_input = None
+        mrn_matches = set()
+        if raw_mrn:
+            token_input = re.fullmatch(
+                r'(?:REF2-[0-9A-F]{32}|REF-[0-9A-F]{16}|CASE-[0-9A-F]{24})', raw_mrn,
+            )
+            tokens = [raw_mrn] if token_input else patient_lookup_tokens(raw_mrn)
+            mrn_matches = set(
+                owned.filter(
+                    doc_logs__officer=request.user,
+                    doc_logs__patient_id__in=tokens,
+                ).order_by().values_list('patient_ref', flat=True).distinct()[:2]
+            )
+            if len(mrn_matches) > 1 or (token_input and not mrn_matches):
+                raise ValidationError('Rujukan pesakit tidak dapat disahkan.')
+
+        identity_matches = nric_matches | mrn_matches
+        if len(identity_matches) > 1:
+            raise ValidationError('MRN dan NRIC tidak sepadan dengan rekod terdahulu.')
+        prior_ref = next(iter(identity_matches), None)
+        if prior_ref is None and identity_matches:
+            raise ValidationError('Format rujukan terdahulu tidak dapat disahkan.')
+        if prior_ref:
+            if prior_ref not in nric_tokens:
+                raise ValidationError('MRN dan NRIC tidak sepadan dengan rekod terdahulu.')
+            hashed_ref = prior_ref
+            if token_input:
+                patient_token = raw_mrn
+            is_followup = True
+        else:
+            hashed_ref = _hash_patient_ref(raw_nric)
+            is_followup = False
+        if request.POST.get('is_followup_visit') == '1' and not is_followup:
+            raise ValidationError('Rujukan lawatan susulan tidak ditemui.')
+        dm_type_raw = (request.POST.get('dm_type') or '').lower()
+        is_t2dm_programme = (
+            'type 2' in (proc_name or '').lower()
+            or 't2dm' in (proc_name or '').lower()
+            or 'type 2' in dm_type_raw
+            or 't2dm' in dm_type_raw
+        )
+        if (
+            not is_followup
+            and is_t2dm_programme
+            and (hba1c_percent is None or hba1c_percent <= 0)
+        ):
+            raise ValidationError(
+                'HbA1c asas yang sah wajib diisi untuk pendaftaran '
+                'pesakit T2DM baharu.'
+            )
         target_raw = (request.POST.get('target') or '').strip()
 
         if is_followup:
@@ -3752,7 +3737,7 @@ def _save_clinical_procedure(request, form_type, profile):
         # PENJANAAN TIKET DOKUMENTASI AUTOMATIK (SLA 4 JAM BERMULA)
         # Jangan simpan MRN/nama mentah dalam log dokumentasi.
         pt_mrn = (request.POST.get('patient_id') or '').strip()
-        patient_token = (
+        patient_token = patient_token or (
             _hash_patient_ref(pt_mrn)
             if pt_mrn
             else (hashed_ref or _hash_patient_ref(''))
@@ -3770,7 +3755,7 @@ def _save_clinical_procedure(request, form_type, profile):
             is_ontime=True
         )
 
-    return clinical_domain, proc_name, score_val, procedure_date
+    return clinical_domain, proc_name, score_val, procedure_date, is_followup
 
 
 def _average_reflection_domains(reflections):
@@ -4158,7 +4143,10 @@ def _build_patients_context(user, raw_query=''):
             grouped[key]['display_label'] = doc_label
             grouped[key]['search_token'] = doc_label.split(' (')[0].strip()
 
+        if lookup_tokens.intersection((p.patient_ref, doc_label)):
+            grouped[key]['exact_match'] = True
         grouped[key]['visits'].append(p)
+        grouped[key]['visit_count'] = len(grouped[key]['visits'])
 
     all_patients = list(grouped.values())
     all_patients.sort(
@@ -4169,11 +4157,12 @@ def _build_patients_context(user, raw_query=''):
     matched_patients = all_patients
     if query:
         q_lower = query.lower()
-        matched_patients = [
+        matched_patients = [pt for pt in all_patients if pt.get('exact_match')] or [
             pt for pt in all_patients
             if (
                 q_lower in pt['display_label'].lower()
                 or q_lower in pt['key'].lower()
+                or pt['search_token'] in lookup_tokens
                 or pt['ref_badge'] in lookup_tokens
                 or pt['key'] in lookup_tokens
             )
@@ -4208,7 +4197,7 @@ def _build_patients_context(user, raw_query=''):
             fig_hba1c = go.Figure()
             fig_hba1c.add_hline(
                 y=7.0, line_dash='dash', line_color='#16a34a',
-                annotation_text='CPG Target (< 7.0%)'
+                annotation_text='CPG Target (< 7.0%)', annotation_position='bottom left'
             )
             fig_hba1c.add_hline(
                 y=8.5, line_dash='dot', line_color='#dc2626',
@@ -4293,8 +4282,43 @@ def _build_patients_context(user, raw_query=''):
                 'comorbidities': ', '.join(v.comorbidities) if isinstance(v.comorbidities, list) and v.comorbidities else '',
             })
 
+        monitoring = get_fms_patient_monitoring(
+            visits, as_of=timezone.localdate()
+        )
+        cycle_baseline_ids = [
+            cycle['baseline_visit_id'] for cycle in monitoring['cycles']
+            if cycle.get('baseline_visit_id')
+        ]
+        justification_map = {}
+        if cycle_baseline_ids:
+            for item in ClinicalJustification.objects.filter(
+                officer=user,
+                baseline_visit_id__in=cycle_baseline_ids,
+            ).select_related('reviewed_by'):
+                justification_map[(item.baseline_visit_id, item.cycle_no)] = item
+        for cycle in monitoring['cycles']:
+            cycle['justification'] = justification_map.get(
+                (cycle.get('baseline_visit_id'), cycle['cycle_no'])
+            )
+        patient_ref = next(
+            (visit.patient_ref for visit in visits if visit.patient_ref), ''
+        )
+        verified_exclusion = None
+        if patient_ref:
+            verified_exclusion = (
+                ClinicalExclusion.objects.filter(
+                    officer=user,
+                    patient_ref=patient_ref,
+                    verified_by__isnull=False,
+                    verified_at__isnull=False,
+                )
+                .order_by('effective_from', 'id')
+                .first()
+            )
+
         selected_patient = {
             'key': chosen['key'],
+            'patient_ref': patient_ref,
             'display_label': chosen['display_label'],
             'ref_badge': chosen['ref_badge'],
             'primary_condition': latest.procedure_name,
@@ -4308,6 +4332,8 @@ def _build_patients_context(user, raw_query=''):
             'latest_egfr_display': latest_egfr_display,
             'latest_ldl_display': latest_ldl_display,
             'timeline': timeline,
+            'monitoring': monitoring,
+            'clinical_exclusion': verified_exclusion,
         }
 
     return {
@@ -5094,6 +5120,7 @@ def staff_dashboard_view(request):
                     proc_name,
                     score_val,
                     procedure_date,
+                    is_followup,
                 ) = _save_clinical_procedure(request, form_type, profile)
             except ValidationError as exc:
                 messages.error(
@@ -5102,16 +5129,113 @@ def staff_dashboard_view(request):
                 )
                 return redirect(f'/staff/?section={section}')
 
-            visit_label = (
-                "Lawatan Susulan (CUSUM Evaluated)"
-                if (request.POST.get('is_followup_visit') or '').strip() == '1'
-                else "Lawatan Pertama (Baseline)"
-            )
+            visit_label = "Lawatan Susulan" if is_followup else "Lawatan Pertama"
             messages.success(
                 request,
                 f"✅ Rekod klinikal {clinical_domain} '{proc_name}' [{visit_label}] "
                 f"untuk {procedure_date.strftime('%d %b %Y')} disimpan.",
             )
+
+        elif form_type == 'clinical_justification':
+            try:
+                baseline_id = _parse_int(
+                    request.POST.get('baseline_visit_id'), 0,
+                )
+                cycle_no = _parse_int(request.POST.get('cycle_no'), 0)
+                reason_factors = _required_text(
+                    request.POST.get('reason_factors'),
+                    'Faktor alasan klinikal',
+                    max_length=4000,
+                )
+                intervention_taken = _required_text(
+                    request.POST.get('intervention_taken'),
+                    'Intervensi diambil',
+                    max_length=4000,
+                )
+                follow_up_plan = _required_text(
+                    request.POST.get('follow_up_plan'),
+                    'Pelan susulan berterusan',
+                    max_length=4000,
+                )
+                baseline = (
+                    ProcedureLog.objects.filter(
+                        pk=baseline_id, officer=request.user,
+                    )
+                    .exclude(clinical_domain='CTS')
+                    .first()
+                )
+                if baseline is None:
+                    raise ValidationError('Lawatan asas tidak ditemui.')
+                if not (baseline.patient_ref or '').strip():
+                    raise ValidationError('Lawatan asas tiada rujukan pesakit.')
+                if baseline.procedure_date > timezone.localdate():
+                    raise ValidationError(
+                        'Lawatan asas masa hadapan tidak boleh dijustifikasi.'
+                    )
+                visits = list(
+                    ProcedureLog.objects.filter(
+                        officer=request.user,
+                        patient_ref=baseline.patient_ref,
+                    )
+                    .exclude(clinical_domain='CTS')
+                    .order_by('procedure_date', 'id')
+                )
+                monitoring = get_fms_patient_monitoring(
+                    visits, as_of=timezone.localdate(),
+                )
+                cycle = next((
+                    entry for entry in monitoring['cycles']
+                    if entry['baseline_visit_id'] == baseline.pk
+                    and entry['cycle_no'] == cycle_no
+                ), None)
+                if cycle is None:
+                    raise ValidationError(
+                        'Kitaran penilaian tidak sah untuk lawatan asas ini.'
+                    )
+                existing = ClinicalJustification.objects.filter(
+                    baseline_visit=baseline, cycle_no=cycle_no,
+                ).first()
+                if existing and existing.review_status != 'NEEDS_MORE_INFO':
+                    raise ValidationError(
+                        'Justifikasi untuk kitaran ini telah dihantar.'
+                    )
+                if existing:
+                    existing.reason_factors = reason_factors
+                    existing.intervention_taken = intervention_taken
+                    existing.follow_up_plan = follow_up_plan
+                    existing.review_status = 'PENDING'
+                    existing.reviewed_by = None
+                    existing.reviewed_at = None
+                    existing.review_comment = ''
+                    existing.save()
+                    message_text = (
+                        f"✅ Maklumat lanjut justifikasi {baseline.patient_ref} "
+                        f"(kitaran {cycle_no}) dihantar semula untuk semakan HOD."
+                    )
+                else:
+                    ClinicalJustification.objects.create(
+                        officer=request.user,
+                        patient_ref=baseline.patient_ref,
+                        baseline_visit=baseline,
+                        cycle_no=cycle_no,
+                        reason_factors=reason_factors,
+                        intervention_taken=intervention_taken,
+                        follow_up_plan=follow_up_plan,
+                    )
+                    message_text = (
+                        f"✅ Justifikasi klinikal {baseline.patient_ref} "
+                        f"(kitaran {cycle_no}) dihantar untuk semakan HOD."
+                    )
+                messages.success(
+                    request,
+                    message_text + " Outcome HbA1c dan skor KPI tidak berubah.",
+                )
+            except ValidationError as exc:
+                messages.error(
+                    request,
+                    f"❌ {exc.messages[0] if exc.messages else exc}",
+                )
+            return redirect(request.get_full_path())
 
         elif form_type == 'doc':
             try:
@@ -5247,7 +5371,7 @@ def staff_dashboard_view(request):
 
         elif form_type == 'sign_ot_note':
             doc_id = _parse_int(request.POST.get('doc_id'), 0)
-            doc_item = DocumentationLog.objects.filter(id=doc_id, officer=request.user).first()
+            doc_item = DocumentationLog.objects.filter(id=doc_id, officer=request.user, is_completed=False).first()
             if not doc_item:
                 messages.error(request, "❌ Rekod kes tidak ditemui atau telah disahkan.")
                 return redirect(f'/staff/?section={section}&tab=doc')
@@ -5692,6 +5816,10 @@ def staff_dashboard_view(request):
             m_tier = 'WARN'
             m_pill = 'Belum Diisi'
             m_msg = f"Modul ini belum mempunyai rekod sah ({mod['reason'] or 'tiada data'}). Kemas kini rekod untuk melengkapkan profil PRI anda."
+        elif m_status == 'PENDING_VERIFICATION' and m_key == 'clinical_delivery' and profile.department == 'FMS':
+            m_tier = 'INFO'
+            m_pill = _ui_message(request, 'Awaiting follow-up', 'Menunggu susulan')
+            m_msg = mod['reason'] or m_pill
         elif m_status == 'PENDING_VERIFICATION':
             m_tier = 'INFO'
             m_pill = 'Menunggu Sah'
@@ -6045,15 +6173,8 @@ def staff_dashboard_view(request):
 
     # --- PERFORMANCE TAB (Holistic Benchmark 10 Modul - SPIDER WEB) ---
     elif section == 'Performance':
-        # Satu sumber kebenaran: skor modul yang sama digunakan oleh kad,
-        # radar, CUSUM dan jadual Module Readiness.
-        module_scores = get_module_scores(request.user)
-        module_results = module_scores['modules']
+        language = get_request_language(request)
         by_key = module_scores['by_key']
-
-        categories = [module['label'] for module in module_results]
-        scores = [module['score'] for module in module_results]
-        score_displays = [module['display'] for module in module_results]
 
         # Status tracker menggunakan rekod sebenar daripada enjin skor.
         has_proc = by_key['clinical_delivery']['has_records']
@@ -6071,12 +6192,30 @@ def staff_dashboard_view(request):
         cur_year = today_dt.year
         cur_month = today_dt.month
 
-        proc_month_cnt = ProcedureLog.objects.filter(
-            officer=request.user,
-            procedure_date__year=cur_year,
-            procedure_date__month=cur_month,
-        ).count()
-        proc_pct = min(100, int(round((proc_month_cnt / 4.0) * 100)))
+        if profile and profile.department == 'FMS':
+            fms_registrations = get_fms_new_patient_registrations(
+                request.user, today_dt,
+            )
+            proc_month_cnt = fms_registrations['monthly_count']
+            proc_pct = fms_registrations['monthly_pct']
+            proc_detail = translate(
+                '{actual}/5 new eligible patients this month · {ytd}/{ytd_target} YTD',
+                language,
+            ).format(
+                actual=proc_month_cnt,
+                ytd=fms_registrations['ytd_count'],
+                ytd_target=fms_registrations['ytd_target'],
+            )
+        else:
+            proc_month_cnt = ProcedureLog.objects.filter(
+                officer=request.user,
+                procedure_date__year=cur_year,
+                procedure_date__month=cur_month,
+            ).count()
+            proc_pct = min(100, int(round((proc_month_cnt / 4.0) * 100)))
+            proc_detail = translate(
+                '{actual}/4 cases this month', language,
+            ).format(actual=proc_month_cnt)
 
         cpd_year_pts = sum(
             float(c.points or 0)
@@ -6146,97 +6285,153 @@ def staff_dashboard_view(request):
         )
         mentor_pct = min(100, int(round((mentor_hrs_sum / 10.0) * 100)))
 
-        update_tracker_items = [
-            {
-                'key': 'procedure_log',
-                'title': 'Procedure Log',
+        tracker_by_key = {
+            'clinical_delivery': {
                 'cadence': 'Monthly',
-                'detail': f'{proc_month_cnt}/4 kes bln ini',
+                'detail': proc_detail,
                 'pct': proc_pct,
-                'has_record': has_proc,
                 'url': '?section=Clinical&tab=delivery',
             },
-            {
-                'key': 'cpd_claim',
-                'title': 'CPD Claim',
+            'cpd': {
                 'cadence': 'Yearly',
-                'detail': f'{cpd_year_pts:g}/50 mata thn ini',
+                'detail': translate('{actual:g}/50 points this year', language).format(
+                    actual=cpd_year_pts,
+                ),
                 'pct': cpd_pct,
-                'has_record': has_cpd,
                 'url': '?section=Clinical&tab=cpd',
             },
-            {
-                'key': 'policies_sop',
-                'title': 'Policies (SOP)',
+            'policies': {
                 'cadence': 'Yearly',
-                'detail': '1/1 deklarasi thn ini' if policy_done_yr else '0/1 deklarasi thn ini',
+                'detail': translate('{actual}/1 declaration this year', language).format(
+                    actual=int(policy_done_yr),
+                ),
                 'pct': policy_pct_tracker,
-                'has_record': has_policy,
                 'url': '?section=Clinical&tab=policy',
             },
-            {
-                'key': 'doc_audit',
-                'title': 'Doc. Audit',
+            'documentation': {
                 'cadence': 'Daily SLA',
-                'detail': f'{doc_ontime_cnt}/{doc_total_cnt} on-time (≤4j)',
+                'detail': translate('{actual}/{total} within 4 hours', language).format(
+                    actual=doc_ontime_cnt, total=doc_total_cnt,
+                ),
                 'pct': doc_pct,
-                'has_record': has_docs,
                 'url': '?section=Clinical&tab=doc',
             },
-            {
-                'key': 'productivity',
-                'title': 'Productivity',
-                'cadence': 'Daily/Mo',
-                'detail': f'{prod_month_cnt}/20 hari bln ini',
+            'productivity': {
+                'cadence': 'Daily / Monthly',
+                'detail': translate('{actual}/20 log entries this month', language).format(
+                    actual=prod_month_cnt,
+                ),
                 'pct': prod_pct,
-                'has_record': has_prod,
                 'url': '?section=Operational&tab=productivity',
             },
-            {
-                'key': 'innovation',
-                'title': 'Innovation',
+            'innovation': {
                 'cadence': 'Yearly',
-                'detail': f'{innov_pts_sum:g}/20 mata sasaran',
+                'detail': translate('{actual:g}/20 points recorded', language).format(
+                    actual=innov_pts_sum,
+                ),
                 'pct': innov_pct,
-                'has_record': has_innov,
                 'url': '?section=Operational&tab=innovation',
             },
-            {
-                'key': 'mypsq',
-                'title': 'Patient Exp. (MyPSQ)',
+            'mypsq': {
                 'cadence': 'Monthly',
-                'detail': f'{mypsq_month_cnt}/10 respons bln ini',
+                'detail': translate('{actual}/10 responses this month', language).format(
+                    actual=mypsq_month_cnt,
+                ),
                 'pct': mypsq_pct_tracker,
-                'has_record': has_mypsq,
                 'url': '?section=Interpersonal&tab=patient',
             },
-            {
-                'key': 'emotional_intelligence',
-                'title': 'Emotional Intel.',
+            'emotional_intelligence': {
                 'cadence': 'Weekly',
-                'detail': f'{ei_month_cnt}/4 refleksi bln ini',
+                'detail': translate('{actual}/4 reflections this month', language).format(
+                    actual=ei_month_cnt,
+                ),
                 'pct': ei_pct,
-                'has_record': has_ei,
                 'url': '?section=Interpersonal&tab=stress',
             },
-            {
-                'key': 'teamwork',
-                'title': 'Teamwork (Kudos)',
-                'cadence': '12-Mo',
-                'detail': f'{kudos_12m_pts:g}/30 mata kudos',
+            'teamwork': {
+                'cadence': '12 months',
+                'detail': translate('{actual:g}/30 kudos points', language).format(
+                    actual=kudos_12m_pts,
+                ),
                 'pct': team_pct,
-                'has_record': has_team,
                 'url': '?section=Interpersonal&tab=teamwork',
             },
-            {
-                'key': 'mentorship',
-                'title': 'Mentorship',
+            'mentorship': {
                 'cadence': 'Yearly',
-                'detail': f'{mentor_hrs_sum:g}/10 jam bimbingan',
+                'detail': translate('{actual:g}/10 mentoring hours recorded', language).format(
+                    actual=mentor_hrs_sum,
+                ),
                 'pct': mentor_pct,
-                'has_record': has_mentor,
                 'url': '?section=Interpersonal&tab=mentorship',
             },
+        }
+
+        # Build both displays from the official order using the scoring key as the join.
+        status_labels = {
+            'OK': 'Ready',
+            'ZERO': 'Scored zero',
+            'NO_DATA': 'No Data',
+            'INVALID_DATA': 'Invalid Data',
+            'PROVISIONAL': 'Provisional',
+            'PENDING_VERIFICATION': 'Pending Verification',
+        }
+        update_tracker_groups = []
+        module_results = []
+        for pillar, official_modules in PERFORMANCE_FRAMEWORK:
+            tracker_items = []
+            for key, label, indicator in official_modules:
+                result = by_key[key]
+                module = {
+                    **result,
+                    'label': translate(label, language),
+                    'indicator': translate(indicator, language),
+                    'display': translate(result['display'], language),
+                    'status_label': translate(status_labels[result['status']], language),
+                }
+                if key == 'clinical_delivery' and profile.department == 'FMS' and result['status'] == 'PENDING_VERIFICATION':
+                    module['status_label'] = staff_module_alerts[key]['pill_text']
+                module_results.append(module)
+                tracker = tracker_by_key[key]
+                module['pillar'] = translate(pillar, language)
+                pct = tracker['pct']
+                if pct is None or (key == 'documentation' and not doc_total_cnt):
+                    activity = 'unavailable'
+                elif pct >= 100:
+                    activity = 'reached'
+                elif pct > 0:
+                    activity = 'progress'
+                else:
+                    activity = 'zero'
+                module['completion'] = (
+                    translate('Unavailable', language) if activity == 'unavailable' else f'{pct}%'
+                )
+                tracker_items.append({
+                    **tracker, 'module': module, 'activity': activity,
+                    'needs_review': (
+                        activity != 'reached' or result['score'] is None
+                        or result['is_provisional'] or result['status'] == 'PENDING_VERIFICATION'
+                    ),
+                })
+            update_tracker_groups.append({
+                'pillar': pillar, 'items': tracker_items,
+                'reached': sum(item['activity'] == 'reached' for item in tracker_items),
+                'eligible': sum(item['activity'] != 'unavailable' for item in tracker_items),
+            })
+
+        activities = [item for group in update_tracker_groups for item in group['items']]
+        activity_summary = {
+            state: sum(item['activity'] == state for item in activities)
+            for state in ('reached', 'progress', 'zero', 'unavailable')
+        }
+        activity_summary['eligible'] = len(activities) - activity_summary['unavailable']
+        activity_summary['review'] = sum(item['needs_review'] for item in activities)
+
+        review_modules = [
+            module for module in module_results
+            if module['has_records'] and (
+                module['score'] is None or module['is_provisional']
+                or module['status'] == 'PENDING_VERIFICATION'
+            )
         ]
 
         # Active = mempunyai rekod; Ready = mempunyai skor sah (0-100).
@@ -6299,35 +6494,63 @@ def staff_dashboard_view(request):
         # Tutup poligon hanya jika semua 10 modul mempunyai skor. Jika ada
         # modul tanpa data, garis terputus (connectgaps=False) dan tiada fill
         # supaya jurang data tidak disalahertikan sebagai skor sifar.
-        radar_complete = all(score is not None for score in scores)
-        if radar_complete:
-            categories = categories + [categories[0]]
-            scores = scores + [scores[0]]
-            score_displays = score_displays + [score_displays[0]]
+        categories = [module['key'] for module in module_results]
+        radar_complete = all(module['score'] is not None for module in module_results)
+        points = module_results + module_results[:1] if radar_complete else module_results
 
         fig_radar = go.Figure()
         fig_radar.add_trace(go.Scatterpolar(
-            r=scores,
-            theta=categories,
-            customdata=score_displays,
+            r=[point['score'] for point in points],
+            theta=[point['key'] for point in points],
+            mode='lines+markers',
+            customdata=[
+                (
+                    '<br>'.join(wrap(point['label'], 26)), point['pillar'],
+                    point['score'] if point['score'] is not None else translate('No Data', language),
+                    point['completion'],
+                )
+                for point in points
+            ],
             fill='toself' if radar_complete else 'none',
             connectgaps=False,
             fillcolor='rgba(190, 18, 60, 0.25)', # Warna Merah Rose Lutsinar
             line=dict(color='#150a35', width=3), # Garisan Burgundy
             marker=dict(size=8, color='#6d3ec4', symbol='circle'),
-            hovertemplate='%{theta}<br>%{customdata}<extra></extra>',
-            name='My Score',
+            hovertemplate=(
+                '%{customdata[1]}<br><b>%{customdata[0]}</b><br>'
+                + translate('Score', language) + ' (0–100) · %{customdata[2]}<br>'
+                + translate('Activity completion', language) + ' · %{customdata[3]}<extra></extra>'
+            ),
+            hoverlabel=dict(bgcolor='#29184a', bordercolor='#b794ff', font=dict(color='#ffffff', size=11)),
+            name=translate('My Score', language),
         ))
         
         fig_radar.update_layout(
             polar=dict(
+                gridshape='linear',
                 bgcolor='rgba(255, 241, 242, 0.5)', # Latar belakang bulatan Rose cair
-                radialaxis=dict(visible=True, range=[0, 100], showgrid=True, gridcolor='#fecdd3', tickfont=dict(size=10, color='#150a35'), angle=90),
-                angularaxis=dict(showgrid=True, gridcolor='#fecdd3', linecolor='#fecdd3', tickfont=dict(size=11, color='#150a35', weight='bold'))
+                radialaxis=dict(visible=True, range=[0, 100], tick0=20, dtick=20,
+                                showgrid=True, gridcolor='#fecdd3', tickfont=dict(size=10, color='#150a35'), angle=90),
+                angularaxis=dict(
+                    type='category', categoryorder='array', categoryarray=categories,
+                    rotation=90, direction='clockwise',
+                    tickmode='array', tickvals=categories,
+                    ticktext=[
+                        '<br>'.join(wrap(module['label'], width=17, break_long_words=False))
+                        for module in module_results
+                    ],
+                    showgrid=True, gridcolor='#fecdd3', linecolor='#fecdd3',
+                    tickfont=dict(size=11, color='#150a35'),
+                )
             ), 
-            showlegend=False, height=380, margin=dict(t=40, b=40, l=60, r=60), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)'
+            showlegend=False, autosize=True, margin=dict(t=52, b=52, l=100, r=100),
+            paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)'
         )
-        radar_html = fig_radar.to_html(full_html=False, include_plotlyjs=False, config={'displayModeBar': False})
+        radar_html = fig_radar.to_html(
+            full_html=False, include_plotlyjs=False, div_id='staff-holistic-radar',
+            default_height='100%',
+            config={'displayModeBar': False, 'responsive': False},
+        )
 
     # --- PROFIL DINAMIK SEBENAR DARI PANGKALAN DATA ---
     user_obj = request.user
@@ -6504,8 +6727,17 @@ def staff_dashboard_view(request):
             'desc': fb.message_text[:60]
         })
 
+    for claim in CPDClaim.objects.filter(officer=request.user, event_date__isnull=False).order_by('-event_date')[:20]:
+        staff_calendar_events.append({
+            'title': f'CPD: {claim.topic}',
+            'date': claim.event_date.isoformat(),
+            'type': 'duty',
+            'desc': claim.get_status_display(),
+        })
+
+    staff_calendar_events.sort(key=lambda event: event['date'])
     calendar_events_count = len(staff_calendar_events)
-    calendar_events_json = json.dumps(staff_calendar_events, cls=DjangoJSONEncoder)
+
 
     # --- 2. INBOX INTERAKSI DUA HALA (HOD <-> STAFF & PEER KUDOS SAHAJA) ---
     inbox_items = []
@@ -6639,7 +6871,8 @@ def staff_dashboard_view(request):
         'latest_policy_decl': latest_policy_decl,
         'section': section,
         'clinical_subview': clinical_subview,
-        'calendar_events_json': calendar_events_json,
+        'staff_events': staff_calendar_events,
+        'schedule_today': today_local.isoformat(),
         'calendar_events_count': calendar_events_count,
         'inbox_items': inbox_items,
         'inbox_unread_count': inbox_unread_count,
@@ -6677,6 +6910,7 @@ def staff_dashboard_view(request):
         'interpersonal_rating': "High",
         'staff_name': staff_name,
         'staff_dept': staff_dept,
+        'demo_fms_facilities': _demo_fms_facilities(request.user.profile) if section == 'Clinical' else None,
         'staff_dept_display': staff_dept_display,
         'peer_staff_list': peer_staff_list,
         'has_proc': locals().get('has_proc', False),
@@ -6691,7 +6925,9 @@ def staff_dashboard_view(request):
         'has_mentor': locals().get('has_mentor', False),
         'completed_modules_count': locals().get('completed_modules_count', 0),
         'portfolio_compliance_pct': locals().get('portfolio_compliance_pct', 0),
-        'update_tracker_items': locals().get('update_tracker_items', []),
+        'update_tracker_groups': locals().get('update_tracker_groups', []),
+        'activity_summary': locals().get('activity_summary', {}),
+        'review_modules': locals().get('review_modules', []),
         'cusum_pct': locals().get('cusum_pct', 85),
         'policy_pct': locals().get('policy_pct', 90),
 
@@ -6916,10 +7152,11 @@ def hpu_dashboard(request):
     # Dapatkan senarai semua profil pengguna
     all_users = UserProfile.objects.all().select_related('user').order_by('-id')
 
+    clinics, centers = clinic_directory()
     context = {
         'users': all_users,
-        'senarai_negeri': list(STATE_CENTERS.keys()),
-        'senarai_klinik': [k['name'] for k in MOCK_KLINIK],
+        'senarai_negeri': list(centers.keys()),
+        'senarai_klinik': [k['name'] for k in clinics],
         'hod_scope_choices': UserProfile.HOD_SCOPE_CHOICES,
     }
     return render(request, 'dashboard/hpu_dashboard.html', context)
@@ -6966,7 +7203,7 @@ def auditor_dashboard(request):
 # ==========================================
 # OVERALL ANALYTICS (DRILL-DOWN FASA 1)
 # ==========================================
-@login_required(login_url='/login/')
+@hod_required
 def overall_analytics_view(request):
     """
     Paparan khas untuk perincian mendalam 4 Kad Overall Statistics.
@@ -6975,33 +7212,17 @@ def overall_analytics_view(request):
     analytic_type = request.GET.get('type', 'facilities')
 
     # === LOGIK SKOP HOD ===
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
+    hod_scope = request.user.profile.hod_scope
     hod_state = getattr(request.user.profile, 'assigned_state', None)
     hod_facility = getattr(request.user.profile, 'assigned_facility', None)
 
     # --- TAPIS NEGERI ---
-    senarai_negeri = list(STATE_CENTERS.keys())
-    if hod_scope in ['FACILITY', 'STATE'] and hod_state:
-        pilihan_negeri = hod_state
-    else:
-        pilihan_negeri = request.GET.get('state', 'All States')
-
-    if pilihan_negeri == "All States":
-        klinik_dipaparkan = MOCK_KLINIK
-    else:
-        klinik_dipaparkan = [k for k in MOCK_KLINIK if k.get("state") == pilihan_negeri]
-
-    # --- TAPIS KLINIK ---
-    senarai_klinik = [k['name'] for k in klinik_dipaparkan]
-    if hod_scope == 'FACILITY' and hod_facility:
-        pilihan_klinik = hod_facility
-        klinik_dipaparkan = [k for k in klinik_dipaparkan if k.get("name") == pilihan_klinik]
-    else:
-        pilihan_klinik = request.GET.get('clinic', 'All Clinics')
-        if pilihan_klinik != 'All Clinics' and pilihan_klinik in senarai_klinik:
-            klinik_dipaparkan = [k for k in klinik_dipaparkan if k.get("name") == pilihan_klinik]
-        else:
-            pilihan_klinik = 'All Clinics'
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers.keys())
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    senarai_klinik = [site['name'] for site in request.hod.sites(clinics)]
+    klinik_dipaparkan = [site for site in request.hod.sites(clinics)
+                         if pilihan_klinik in ('All Clinics', site['name'])]
 
     is_facility_locked = (hod_scope == 'FACILITY')
     is_state_locked = (hod_scope == 'STATE')
@@ -7013,10 +7234,8 @@ def overall_analytics_view(request):
     # Senarai fasiliti kekal sebagai registri kawasan; semua angka staf dan
     # markah di bawah diambil daripada akaun STAFF sebenar dalam skop HOD.
     active_facilities = len(klinik_dipaparkan) if pilihan_klinik == 'All Clinics' else 1
-    dept = getattr(request.user.profile, 'department', 'FMS')
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    dept = request.user.profile.department
+    senarai_doktor, staff_by_label = request.hod.picker
     staff_users = list(staff_by_label.values())
     senarai_doktor_lengkap = _build_hod_staff_records(
         staff_users,
@@ -7153,19 +7372,15 @@ def overall_analytics_view(request):
 # ==========================================
 # DEDICATED OFFICER COGNITIVE PROFILE (10-MODULE RADAR & DB INTEGRATED)
 # ==========================================
-@login_required(login_url='/login/')
+@hod_required
 def officer_profile_view(request):
-    officer_name = request.GET.get('officer', 'Pegawai Perubatan')
-    clinic_name = request.GET.get('clinic', 'All Clinics')
-    state_name = request.GET.get('state', 'All States')
-    
-    # 1. Bersihkan Nama Pegawai untuk Semakan Pangkalan Data Sebenar
-    clean_name = officer_name.replace("🟢", "").replace("Dr.", "").split(" (")[0].split("[")[0].strip()
-    target_user = User.objects.filter(username__iexact=clean_name).first()
+    target_user = request.hod.selected
     if not target_user:
-        target_user = User.objects.filter(username__icontains=clean_name).first()
-    if not target_user:
-        target_user = User.objects.filter(first_name__icontains=clean_name).first()
+        from django.http import Http404
+        raise Http404
+    officer_name = target_user.username
+    clinic_name = request.hod.clinic
+    state_name = request.hod.state
         
     # 2. Tarik Data Sebenar 10 Modul & PRI (Data Honesty: Tiada Nilai Rekaan)
     categories = [
@@ -7263,6 +7478,7 @@ def officer_profile_view(request):
 
     context = {
         'officer_name': officer_name,
+        'officer_display': f'Dr. {target_user.get_full_name() or target_user.username}',
         'clinic_name': clinic_name,
         'state_name': state_name,
         'total_score': total_score,
@@ -7283,33 +7499,25 @@ def officer_profile_view(request):
 # 4 HALAMAN KHUSUS (DEDICATED INSIGHT VIEWS)
 # ==========================================
 
-@login_required(login_url='/login/')
+@hod_required
 def action_center_insight_view(request):
     """
     Dedicated Insight Page: HOD Action Center (Red Flags & Triage)
     """
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
+    hod_scope = request.user.profile.hod_scope
     hod_state = getattr(request.user.profile, 'assigned_state', None)
     hod_facility = getattr(request.user.profile, 'assigned_facility', None)
 
-    senarai_negeri = list(STATE_CENTERS.keys())
-    pilihan_negeri = hod_state if (hod_scope in ['FACILITY', 'STATE'] and hod_state) else request.GET.get('state', 'All States')
-
-    if pilihan_negeri == "All States":
-        klinik_dipaparkan = MOCK_KLINIK
-    else:
-        klinik_dipaparkan = [k for k in MOCK_KLINIK if k.get("state") == pilihan_negeri]
-
-    senarai_klinik = [k['name'] for k in klinik_dipaparkan]
-    pilihan_klinik = hod_facility if (hod_scope == 'FACILITY' and hod_facility) else request.GET.get('clinic', 'All Clinics')
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers.keys())
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    senarai_klinik = [site['name'] for site in request.hod.sites(clinics)]
 
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
 
     # Tapis staf sebenar mengikut skop negeri/fasiliti HOD.
-    dept = getattr(request.user.profile, 'department', 'FMS')
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    dept = request.user.profile.department
+    senarai_doktor, staff_by_label = request.hod.picker
     staff_in_scope = list(staff_by_label.values())
 
     # Semak sama ada wujud sebarang alert CUSUM sebenar
@@ -7459,30 +7667,21 @@ def action_center_insight_view(request):
     return render(request, 'dashboard/action_center_insight.html', context)
 
 
-@login_required(login_url='/login/')
+@hod_required
 def kpi_analytics_insight_view(request):
     """
     Dedicated Insight Page: Department 10-Module KPI Deep-Dive (Data Honesty)
     """
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
-    hod_state = getattr(request.user.profile, 'assigned_state', None)
-    hod_facility = getattr(request.user.profile, 'assigned_facility', None)
 
-    senarai_negeri = list(STATE_CENTERS.keys())
-    pilihan_negeri = hod_state if (hod_scope in ['FACILITY', 'STATE'] and hod_state) else request.GET.get('state', 'All States')
-
-    if pilihan_negeri == "All States":
-        klinik_dipaparkan = MOCK_KLINIK
-    else:
-        klinik_dipaparkan = [k for k in MOCK_KLINIK if k.get("state") == pilihan_negeri]
-
-    senarai_klinik = [k['name'] for k in klinik_dipaparkan]
-    pilihan_klinik = hod_facility if (hod_scope == 'FACILITY' and hod_facility) else request.GET.get('clinic', 'All Clinics')
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers.keys())
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
+    senarai_klinik = [site['name'] for site in request.hod.sites(clinics)]
 
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
-    dept = getattr(request.user.profile, 'department', 'FMS')
+    dept = request.user.profile.department
 
-    _labels, staff_by_label = _build_hod_staff_picker(dept, pilihan_negeri, pilihan_klinik)
+    _labels, staff_by_label = request.hod.picker
     scorecards, _summaries = _build_hod_module_scorecards(list(staff_by_label.values()))
 
     mod_labels = [c['label'] for c in scorecards]
@@ -7545,22 +7744,18 @@ def kpi_analytics_insight_view(request):
     return render(request, 'dashboard/kpi_insight.html', context)
 
 
-@login_required(login_url='/login/')
+@hod_required
 def competency_matrix_insight_view(request):
     """
     Dedicated Insight Page: MO Competency Matrix & PRI Distribution (Data Honesty)
     """
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
-    hod_state = getattr(request.user.profile, 'assigned_state', None)
-    hod_facility = getattr(request.user.profile, 'assigned_facility', None)
 
-    pilihan_negeri = hod_state if (hod_scope in ['FACILITY', 'STATE'] and hod_state) else request.GET.get('state', 'All States')
-    pilihan_klinik = hod_facility if (hod_scope == 'FACILITY' and hod_facility) else request.GET.get('clinic', 'All Clinics')
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
 
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
-    dept = getattr(request.user.profile, 'department', 'FMS')
+    dept = request.user.profile.department
 
-    _labels, staff_by_label = _build_hod_staff_picker(dept, pilihan_negeri, pilihan_klinik)
+    _labels, staff_by_label = request.hod.picker
     staff_users = list(staff_by_label.values())[:15]
     _cards, summaries = _build_hod_module_scorecards(staff_users)
 
@@ -7602,8 +7797,9 @@ def competency_matrix_insight_view(request):
     )
     heatmap_html = fig_heat.to_html(full_html=False, include_plotlyjs=False, config={'displayModeBar': False})
 
+    clinics, centers = clinic_directory()
     context = {
-        'senarai_negeri': list(STATE_CENTERS.keys()),
+        'senarai_negeri': list(centers.keys()),
         'pilihan_negeri': pilihan_negeri,
         'senarai_klinik': ["All Clinics", pilihan_klinik] if pilihan_klinik != "All Clinics" else ["All Clinics"],
         'pilihan_klinik': pilihan_klinik,
@@ -7614,26 +7810,24 @@ def competency_matrix_insight_view(request):
     return render(request, 'dashboard/competency_insight.html', context)
 
 
-@login_required(login_url='/login/')
+@hod_required
 def officers_directory_insight_view(request):
     """
     Dedicated Insight Page: Staffs Directory & Roster Allocation
     """
-    hod_scope = getattr(request.user.profile, 'hod_scope', 'NATIONAL')
+    hod_scope = request.user.profile.hod_scope
     hod_state = getattr(request.user.profile, 'assigned_state', None)
     hod_facility = getattr(request.user.profile, 'assigned_facility', None)
 
-    senarai_negeri = list(STATE_CENTERS.keys())
-    pilihan_negeri = hod_state if (hod_scope in ['FACILITY', 'STATE'] and hod_state) else request.GET.get('state', 'All States')
-    pilihan_klinik = hod_facility if (hod_scope == 'FACILITY' and hod_facility) else request.GET.get('clinic', 'All Clinics')
+    clinics, centers = clinic_directory()
+    senarai_negeri = list(centers.keys())
+    pilihan_negeri, pilihan_klinik = request.hod.state, request.hod.clinic
 
     hod_name = f"{request.user.first_name} {request.user.last_name}".strip() or request.user.username
     hod_facility_label = _hod_scope_label(hod_scope, hod_state, hod_facility)
-    dept = getattr(request.user.profile, 'department', 'FMS')
+    dept = request.user.profile.department
 
-    senarai_doktor, staff_by_label = _build_hod_staff_picker(
-        dept, pilihan_negeri, pilihan_klinik
-    )
+    senarai_doktor, staff_by_label = request.hod.picker
     staff_users = list(staff_by_label.values())
     senarai_doktor_lengkap = _build_hod_staff_records(
         staff_users,

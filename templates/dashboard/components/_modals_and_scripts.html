@@ -282,8 +282,33 @@
 </div>
 
 <!-- MODAL ENTERPRISE GOOGLE-CALENDAR MONTH VIEW & DUE TRACKER -->
+<style>
+    #scheduleModal .modal-content { box-sizing:border-box; min-width:0; padding:clamp(10px,2vw,25px); }
+    #scheduleModal .modal-content > div:first-child { flex-wrap:wrap; gap:10px; }
+    #scheduleModal .modal-content > div:first-child div { min-width:0; }
+    #calAreaMonth, #calAreaList { flex:1 0 auto; min-width:0; flex-direction:column; }
+    .schedule-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+    .schedule-toolbar button, #scheduleGrid button { cursor:pointer; border:0; background:#f3edff; color:#522995; border-radius:6px; font-weight:700; padding:6px 10px; }
+    #scheduleGrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; font-size:12px; text-align:center; }
+    #scheduleGrid section { overflow-wrap:anywhere; min-width:0; min-height:82px; border:1px solid #e7dff2; border-radius:8px; padding:5px; text-align:left; }
+    #scheduleGrid [aria-current] { border-color:#6d3ec4; box-shadow:inset 0 0 0 1px #6d3ec4; }
+    #scheduleGrid button { width:100%; display:block; padding:4px; margin-top:3px; font-size:11px; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #scheduleGrid .pending { background:#fff2dd; color:#8f4400; }
+    #scheduleGrid .fast-track { background:#dcfce7; color:#166534; }
+    #scheduleGrid button[aria-expanded="true"] { white-space:normal; overflow-wrap:anywhere; }
+    #calAreaList article { padding:12px; border-left:4px solid #6d3ec4; margin-bottom:8px; overflow-wrap:anywhere; }
+    @media(max-width:640px) {
+        #scheduleModal .modal-content > div:first-child > div:last-child { flex-wrap:wrap; gap:4px !important; }
+        #scheduleModal [id^=tabCal] { padding:7px 4px !important; font-size:10px !important; }
+        #scheduleModal [id^=tabCal] svg { display:none; }
+        #scheduleModal .grid-2 { grid-template-columns:minmax(0,1fr) !important; }
+        #scheduleGrid { gap:2px; font-size:10px; }
+        #scheduleGrid section { padding:2px; min-height:52px; }
+        #scheduleGrid button { padding:4px 1px; font-size:10px; }
+    }
+</style>
 <div class="modal-overlay" id="scheduleModal" style="z-index: 9999;">
-    <div class="modal-content" style="width: 1180px; max-width: 95vw; height: 88vh; border-radius: 20px; padding: 25px; box-shadow: 0 20px 50px rgba(21, 10, 53, 0.25); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e7dff2;">
+    <div class="modal-content" style="width: 1180px; max-width: 95vw; height: 88vh; border-radius: 20px; box-shadow: 0 20px 50px rgba(21, 10, 53, 0.25); display: flex; flex-direction: column; overflow-y: auto; border: 1px solid #e7dff2;">
 
         <!-- HEADER ENTERPRISE -->
         <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #e7dff2; padding-bottom: 15px; margin-bottom: 15px; flex-shrink: 0;">
@@ -317,119 +342,18 @@
             </div>
         </div>
 
-        <!-- MOD 1: MONTH VIEW -->
-        <div id="calAreaMonth" style="display: flex; flex-direction: column; flex-grow: 1; overflow: hidden;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-shrink: 0;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <h4 style="margin: 0; color: #150a35; font-size: 16px; font-weight: 900;">October 2026</h4>
-                    <span style="background: #f3edff; border: 1px solid #d8c7f4; color: #6d3ec4; padding: 2px 10px; border-radius: 12px; font-size: 10px; font-weight: 800;">5 Due Items Registered</span>
-                </div>
-                <div style="display: flex; gap: 12px; font-size: 11px; font-weight: 700; color: #150a35;">
-                    <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; background: #6d3ec4; border-radius: 3px;"></span> Duty Shift</span>
-                    <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; background: #d97706; border-radius: 3px;"></span> Task Due</span>
-                    <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; background: #16a34a; border-radius: 3px;"></span> CPD Event</span>
-                </div>
+        {{ staff_events|json_script:"staff-events" }}
+        <div id="calAreaMonth" data-today="{{ schedule_today }}">
+            <div class="schedule-toolbar">
+                <button type="button" id="calPrev" aria-label="{% t 'Previous month' 'Bulan lalu' %}">&lsaquo;</button>
+                <strong id="calTitle" aria-live="polite"></strong>
+                <button type="button" id="calNext" aria-label="{% t 'Next month' 'Bulan seterusnya' %}">&rsaquo;</button>
+                <button type="button" id="calToday">{% t "Today" "Hari ini" %}</button>
             </div>
-
-            <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-weight: 800; font-size: 11px; color: #6d3ec4; background: #f3edff; padding: 8px 0; border-radius: 8px; border: 1px solid #e7dff2; margin-bottom: 6px; flex-shrink: 0;">
-                <div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(5, 1fr); gap: 4px; flex-grow: 1; overflow-y: auto;">
-                <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 6px; opacity: 0.4;"><span style="font-size: 11px; font-weight: 700; color: #94a3b8;">28</span></div>
-                <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 6px; opacity: 0.4;"><span style="font-size: 11px; font-weight: 700; color: #94a3b8;">29</span></div>
-                <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 6px; opacity: 0.4;"><span style="font-size: 11px; font-weight: 700; color: #94a3b8;">30</span></div>
-
-                <div style="background: #f3edff; border: 2px solid #6d3ec4; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 2px 6px rgba(21, 10, 53, 0.1);">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 11px; font-weight: 900; color: white; background: #6d3ec4; width: 20px; height: 20px; border-radius: 50%; display: flex; justify-content: center; align-items: center;">1</span>
-                        <span style="font-size: 9px; font-weight: 800; color: #6d3ec4;">TODAY</span>
-                    </div>
-                    <div style="background: #6d3ec4; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="10:30 Ward Round">10:30 Ward Round</div>
-                    <div style="background: #d97706; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="23:59 Doc Audit Due">⏳ Doc Audit Due</div>
-                </div>
-
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">2</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">3</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">4</span></div>
-
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #150a35;">5</span>
-                    <div style="background: #6d3ec4; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">09:00 Policy Renewal</div>
-                </div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">6</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">7</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">8</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #150a35;">9</span>
-                    <div style="background: #6d3ec4; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">08:00 Clinic On-Call</div>
-                </div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">10</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">11</span></div>
-
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #150a35;">12</span>
-                    <div style="background: #16a34a; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">14:00 Cardio Conf (+10 CPD)</div>
-                </div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">13</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">14</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #150a35;">15</span>
-                    <div style="background: #d97706; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">⏳ Monthly WISN Log Due</div>
-                </div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">16</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">17</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">18</span></div>
-
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">19</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #150a35;">20</span>
-                    <div style="background: #6d3ec4; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">11:00 Mentorship Sign-off</div>
-                </div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">21</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">22</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">23</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">24</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">25</span></div>
-
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">26</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">27</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px;">
-                    <span style="font-size: 11px; font-weight: 700; color: #150a35;">28</span>
-                    <div style="background: #d97706; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">⏳ CPD Target Review</div>
-                </div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">29</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">30</span></div>
-                <div style="background: white; border: 1px solid #e7dff2; border-radius: 8px; padding: 6px;"><span style="font-size: 11px; font-weight: 700; color: #150a35;">31</span></div>
-
-                <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 8px; padding: 6px; opacity: 0.4;"><span style="font-size: 11px; font-weight: 700; color: #94a3b8;">1</span></div>
-            </div>
+            <div id="scheduleGrid"></div>
         </div>
+        <div id="calAreaList" style="display:none"></div>
 
-        <!-- MOD 2: LIST VIEW -->
-        <div id="calAreaList" style="display: none; flex-grow: 1; overflow-y: auto;">
-            <div style="display: flex; flex-direction: column; gap: 10px; padding-right: 6px;">
-                <div style="background: #f3edff; border-left: 5px solid #150a35; padding: 12px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <span style="font-size: 10px; font-weight: 800; color: #150a35;">01 OCTOBER 2026 • 10:30 AM</span>
-                        <div style="font-size: 14px; font-weight: 800; color: #150a35; margin-top: 2px;">Grand Rounds & Ward Inspection</div>
-                        <span style="font-size: 11px; color: #64748b;">Clinical Shift • Inpatient Ward 4</span>
-                    </div>
-                    <span style="background: white; border: 1px solid #e7dff2; color: #150a35; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800;">Duty Shift</span>
-                </div>
-
-                <div style="background: #fffbeb; border-left: 5px solid #d97706; padding: 12px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <span style="font-size: 10px; font-weight: 800; color: #b45309;">01 OCTOBER 2026 • 23:59 PM</span>
-                        <div style="font-size: 14px; font-weight: 800; color: #92400e; margin-top: 2px;">⏳ Clinical Documentation Audit</div>
-                        <span style="font-size: 11px; color: #b45309;">MyPrestasi Action Item • 2 Patient entries pending</span>
-                    </div>
-                    <a href="?section=Clinical" style="background: #d97706; color: white; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-weight: 800; text-decoration: none;">Execute Task</a>
-                </div>
-            </div>
-        </div>
-
-        <!-- MOD 3: ADD ENTRY -->
         <div id="calAreaAdd" style="display: none; flex-grow: 1; overflow-y: auto;">
             <form method="POST" onsubmit="alert('Entry added to your MyPrestasi Schedule!'); closeScheduleModal(); return false;" style="background: #f3edff; padding: 20px; border-radius: 16px; border: 1px solid #e7dff2;">
                 <div class="grid-2" style="margin-bottom: 12px;">
@@ -676,7 +600,7 @@
     // 11. SCHEDULE & CALENDAR MODAL
     function openScheduleModal() {
         document.getElementById('scheduleModal').style.display = 'flex';
-        switchCalView('month');
+        switchCalView(matchMedia('(max-width:640px)').matches ? 'list' : 'month');
     }
 
     function closeScheduleModal() {
@@ -709,58 +633,89 @@
         btnA.style.borderColor = view === 'add' ? '#6d3ec4' : 'transparent';
     }
 
-    // --- ENJIN KALENDAR DINAMIK DARI PANGKALAN DATA (STAFF) ---
-    document.addEventListener("DOMContentLoaded", function() {
-        const staffEvents = {{ calendar_events_json|default:"[]"|safe }};
-        if (staffEvents.length > 0) {
-            // 1. Kemas kini lencana tajuk
-            const staffBadge = document.querySelector('#calAreaMonth span[style*="border-radius: 12px"]');
-            if (staffBadge) {
-                staffBadge.innerText = staffEvents.length + " Due Items Registered";
-            }
+    document.addEventListener('DOMContentLoaded', () => {
+        const events = JSON.parse(document.getElementById('staff-events').textContent) || [];
+        const today = document.getElementById('calAreaMonth').dataset.today;
+        const grid = document.getElementById('scheduleGrid');
+        const list = document.getElementById('calAreaList');
+        const locale = document.documentElement.lang;
+        const bm = locale.startsWith('ms');
+        const current = new Date(today.slice(0, 7) + '-01T00:00:00Z');
+        const month = new Date(current);
 
-            // 2. Suntik acara ke Month Grid
-            staffEvents.forEach(function(ev) {
-                const dayNum = parseInt(ev.day);
-                if (!dayNum) return;
+        function add(parent, tag, text) {
+            const node = document.createElement(tag);
+            node.textContent = text;
+            if (tag === 'button') node.type = 'button';
+            parent.append(node);
+            return node;
+        }
 
-                const dayCells = document.querySelectorAll('#calAreaMonth div[style*="grid-template-columns: repeat(7, 1fr)"] > div');
-                dayCells.forEach(function(cell) {
-                    const daySpan = cell.querySelector('span');
-                    if (daySpan && parseInt(daySpan.innerText.trim()) === dayNum && !cell.style.opacity) {
-                        const badge = document.createElement('div');
-                        const colorBg = ev.type === 'pending' ? '#d97706' : (ev.type === 'fast-track' ? '#16a34a' : '#6d3ec4');
-                        badge.style.cssText = `background: ${colorBg}; color: white; font-size: 9px; padding: 3px 5px; border-radius: 4px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px;`;
-                        badge.title = ev.title;
-                        badge.innerText = ev.title;
-                        cell.appendChild(badge);
-                    }
-                });
+        for (const event of events) {
+            const row = add(list, 'article', '');
+            add(row, 'small', event.date);
+            add(row, 'h4', event.title);
+            add(row, 'div', event.desc);
+        }
+        if (!events.length) add(list, 'p', bm ? 'Tiada acara' : 'No events');
+
+        function renderMonth() {
+            grid.replaceChildren();
+            document.getElementById('calTitle').textContent = month.toLocaleDateString(locale, {
+                month:'long', year:'numeric', timeZone:'UTC'
             });
-
-            // 3. Suntik ke List View
-            const listContainer = document.querySelector('#calAreaList > div');
-            if (listContainer) {
-                listContainer.innerHTML = '';
-                staffEvents.forEach(function(ev) {
-                    const borderCol = ev.type === 'pending' ? '#d97706' : (ev.type === 'fast-track' ? '#16a34a' : '#6d3ec4');
-                    const textCol = ev.type === 'pending' ? '#92400e' : (ev.type === 'fast-track' ? '#14532d' : '#150a35');
-                    const bgBox = ev.type === 'pending' ? '#fffbeb' : (ev.type === 'fast-track' ? '#f0fdf4' : '#f3edff');
-
-                    const row = document.createElement('div');
-                    row.style.cssText = `background: ${bgBox}; border-left: 5px solid ${borderCol}; padding: 12px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #e7dff2; border-left-width: 5px;`;
-                    row.innerHTML = `
-                        <div>
-                            <span style="font-size: 10px; font-weight: 800; color: ${borderCol}; text-transform: uppercase;">${ev.date} • MY SCHEDULE ITEM</span>
-                            <div style="font-size: 14px; font-weight: 800; color: ${textCol}; margin-top: 2px;">${ev.title}</div>
-                            <span style="font-size: 11px; color: #6f628b; font-weight: 600;">${ev.desc || 'Action item registered in database.'}</span>
-                        </div>
-                        <span style="background: ${borderCol}; color: white; padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 800;">My Task</span>
-                    `;
-                    listContainer.appendChild(row);
+            const days = bm ? ['Isn','Sel','Rab','Kha','Jum','Sab','Ahd'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+            days.forEach(day => add(grid, 'strong', day));
+            const date = new Date(month);
+            while (date.getUTCMonth() === month.getUTCMonth()) {
+                const key = date.toISOString().slice(0,10);
+                const cell = add(grid, 'section', '');
+                cell.setAttribute('aria-label', key);
+                if (date.getUTCDate() === 1) cell.style.gridColumnStart = (date.getUTCDay()+6)%7+1;
+                add(cell, 'strong', date.getUTCDate());
+                if (key === today) {
+                    cell.setAttribute('aria-current', 'date');
+                    add(cell, 'small', bm ? ' Hari ini' : ' Today');
+                }
+                const items = events.filter(event => event.date === key);
+                const extra = document.createElement('div');
+                extra.hidden = true;
+                items.forEach((event, i) => {
+                    const button = add(i < 2 ? cell : extra, 'button', event.title);
+                    button.className = event.type;
+                    button.title = event.title + ' - ' + event.desc;
+                    button.setAttribute('aria-expanded', 'false');
+                    button.onclick = () => {
+                        const expand = button.getAttribute('aria-expanded') === 'false';
+                        button.setAttribute('aria-expanded', String(expand));
+                        button.textContent = expand ? button.title : event.title;
+                    };
                 });
+                if (items.length > 2) {
+                    const label = '+' + (items.length-2) + (bm ? ' lagi' : ' more');
+                    const toggle = add(cell, 'button', label);
+                    toggle.setAttribute('aria-expanded', 'false');
+                    toggle.onclick = () => {
+                        extra.hidden = !extra.hidden;
+                        toggle.setAttribute('aria-expanded', String(!extra.hidden));
+                        toggle.textContent = extra.hidden ? label : (bm ? 'Tutup' : 'Less');
+                    };
+                    cell.append(extra);
+                }
+                date.setUTCDate(date.getUTCDate()+1);
             }
         }
+        function move(delta) {
+            month.setUTCMonth(month.getUTCMonth()+delta);
+            renderMonth();
+        }
+        document.getElementById('calPrev').onclick = () => move(-1);
+        document.getElementById('calNext').onclick = () => move(1);
+        document.getElementById('calToday').onclick = () => {
+            month.setTime(current.getTime());
+            renderMonth();
+        };
+        renderMonth();
     });
 
     // 12. INLINE GOOGLE-STYLE SEARCH SCRIPT & INDEX
@@ -884,6 +839,23 @@
         if (!tabParam) return;
 
         tabParam = tabParam.toLowerCase().trim();
+
+        // Tracker URLs use these fixed tab IDs in either language.
+        var trackerTabs = new Map([
+            ['delivery', 'tab-preclerking'], ['cpd', 'tab-cpd'],
+            ['policy', 'tab-policy'], ['doc', 'tab-doc'],
+            ['patient', 'tab-px'], ['stress', 'tab-ei'],
+            ['teamwork', 'tab-team'], ['mentorship', 'tab-mentor'],
+            ['productivity', 'tab-prod'], ['innovation', 'tab-innov']
+        ]);
+        var panelId = trackerTabs.get(tabParam);
+        if (panelId) {
+            var trigger = document.querySelector(`.tabs-nav .tab-btn[onclick="openTab(event, '${panelId}')"]`);
+            if (trigger) {
+                trigger.click();
+                return;
+            }
+        }
 
         // Pemetaan kata kunci tab ke teks tombol tab yang ada di antarmuka
         var tabKeywords = {

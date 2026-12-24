@@ -1,4 +1,4 @@
-{% load static i18n_extras %}
+{% load static i18n_extras local_qr %}
 <div class="interpersonal-page">
 <!-- MODERN FLOATING OFFICER PROFILE BANNER (NO LEFT BORDER) -->
             <div style="background: white; border: 1px solid #d8c7f4; padding: 12px 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(21, 10, 53, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
@@ -84,7 +84,7 @@
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
                         <div style="display: flex; align-items: center; gap: 16px;">
                             <div style="background: white; border: 2px solid #e7dff2; padding: 8px; border-radius: 14px; shrink-0; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data={{ qr_eval_url }}" alt="MyPSQ QR Code" style="width: 100px; height: 100px; display: block;">
+                                <img src="{{ qr_eval_url|qr_image }}" alt="MyPSQ QR Code" style="width: 100px; height: 100px; display: block;">
                             </div>
                             <div>
                                 <span style="background: #6d3ec4; color: white; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 10px; text-transform: uppercase;">Your Personal QR Code</span>
@@ -373,7 +373,7 @@
                     <div id="kudosQrShowPane" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
                         <div style="display: flex; align-items: center; gap: 16px;">
                             <div style="background: white; border: 2px solid #e7dff2; padding: 8px; border-radius: 14px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(21, 10, 53, 0.05);">
-                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data={{ kudos_qr_url|urlencode }}" alt="Staff Kudos QR Code" style="width: 100px; height: 100px; display: block;">
+                                <img src="{{ kudos_qr_url|qr_image }}" alt="Staff Kudos QR Code" style="width: 100px; height: 100px; display: block;">
                             </div>
                             <div>
                                 <h4 style="color: #150a35; margin: 0 0 5px 0; font-size: 15.5px; font-weight: 900;">{% t "Scan Colleague QR for FMS Points Award" %}</h4>

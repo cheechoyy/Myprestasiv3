@@ -1,0 +1,60 @@
+{% load i18n_extras %}
+<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #d8c7f4;">
+    <div style="font-size:11px;font-weight:800;color:#6f628b;text-transform:uppercase;margin-bottom:4px;">
+        {% t "Actual HbA1c outcome (unchanged)" "Outcome HbA1c sebenar (tidak berubah)" %}:
+        <span style="color:#150a35;">{{ cycle.status_label }}</span>
+    </div>
+    {% if cycle.justification %}
+    <div style="font-size:12px;color:#150a35;line-height:1.5;">
+        <div><b>{% t "HOD review status" "Status semakan HOD" %}:</b>
+            <span style="font-size:11px;font-weight:800;padding:2px 9px;border-radius:12px;
+                {% if cycle.justification.review_status == 'ACCEPTED' %}background:#dcfce7;color:#15803d;
+                {% elif cycle.justification.review_status == 'NEEDS_MORE_INFO' %}background:#ffedd5;color:#9a3412;
+                {% elif cycle.justification.review_status == 'REJECTED' %}background:#fee2e2;color:#b91c1c;
+                {% else %}background:#f1f5f9;color:#475569;{% endif %}">
+                {% if cycle.justification.review_status == 'ACCEPTED' %}{% t "Accepted" "Diterima" %}
+                {% elif cycle.justification.review_status == 'NEEDS_MORE_INFO' %}{% t "Needs More Information" "Perlu Maklumat Lanjut" %}
+                {% elif cycle.justification.review_status == 'REJECTED' %}{% t "Rejected" "Ditolak" %}
+                {% else %}{% t "Pending Review" "Menunggu Semakan" %}{% endif %}
+            </span>
+        </div>
+        <div><b>{% t "Clinical reasons" "Faktor alasan klinikal" %}:</b> {{ cycle.justification.reason_factors }}</div>
+        <div><b>{% t "Intervention taken" "Intervensi diambil" %}:</b> {{ cycle.justification.intervention_taken }}</div>
+        <div><b>{% t "Continuing follow-up plan" "Pelan susulan berterusan" %}:</b> {{ cycle.justification.follow_up_plan }}</div>
+        {% if cycle.justification.review_comment %}<div><b>{% t "HOD comment" "Komen HOD" %}:</b> {{ cycle.justification.review_comment }}</div>{% endif %}
+        {% if cycle.justification.reviewed_by %}
+        <div style="font-size:11px;color:#6f628b;">{% t "Reviewed by" "Disemak oleh" %} {{ cycle.justification.reviewed_by.username }}{% if cycle.justification.reviewed_at %} • {{ cycle.justification.reviewed_at|date:"d M Y H:i" }}{% endif %}</div>
+        {% endif %}
+    </div>
+    {% if cycle.justification.review_status == 'NEEDS_MORE_INFO' %}
+    <details open style="margin-top:8px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#6d3ec4;">{% t "Submit clarification" "Hantar maklumat lanjut" %}</summary>
+        <form method="POST" action="?section=Clinical&subview=patients&patient_q={{ patient_search_query|urlencode }}" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="clinical_justification">
+            <input type="hidden" name="baseline_visit_id" value="{{ cycle.baseline_visit_id }}">
+            <input type="hidden" name="cycle_no" value="{{ cycle.cycle_no }}">
+            <textarea name="reason_factors" required maxlength="4000" class="custom-textarea" style="background:white;min-height:60px;" placeholder="{% t 'Clinical reasons and contributing factors' 'Faktor alasan klinikal dan penyumbang' %}">{{ cycle.justification.reason_factors }}</textarea>
+            <textarea name="intervention_taken" required maxlength="4000" class="custom-textarea" style="background:white;min-height:60px;" placeholder="{% t 'Intervention taken' 'Intervensi diambil' %}">{{ cycle.justification.intervention_taken }}</textarea>
+            <textarea name="follow_up_plan" required maxlength="4000" class="custom-textarea" style="background:white;min-height:60px;" placeholder="{% t 'Continuing follow-up plan' 'Pelan susulan berterusan' %}">{{ cycle.justification.follow_up_plan }}</textarea>
+            <button type="submit" style="background:#6d3ec4;color:white;border:none;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;align-self:flex-start;">{% t "Resubmit for HOD review" "Hantar semula untuk semakan HOD" %}</button>
+        </form>
+    </details>
+    {% endif %}
+    {% else %}
+    <details style="margin-top:4px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#6d3ec4;">+ {% t "Add clinical justification for this cycle" "Tambah justifikasi klinikal untuk kitaran ini" %}</summary>
+        <form method="POST" action="?section=Clinical&subview=patients&patient_q={{ patient_search_query|urlencode }}" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="clinical_justification">
+            <input type="hidden" name="baseline_visit_id" value="{{ cycle.baseline_visit_id }}">
+            <input type="hidden" name="cycle_no" value="{{ cycle.cycle_no }}">
+            <textarea name="reason_factors" required maxlength="4000" class="custom-textarea" style="background:white;min-height:60px;" placeholder="{% t 'Clinical reasons and contributing factors' 'Faktor alasan klinikal dan penyumbang' %}"></textarea>
+            <textarea name="intervention_taken" required maxlength="4000" class="custom-textarea" style="background:white;min-height:60px;" placeholder="{% t 'Intervention taken' 'Intervensi diambil' %}"></textarea>
+            <textarea name="follow_up_plan" required maxlength="4000" class="custom-textarea" style="background:white;min-height:60px;" placeholder="{% t 'Continuing follow-up plan' 'Pelan susulan berterusan' %}"></textarea>
+            <div style="font-size:11px;color:#6f628b;">{% t "Submitting a justification does not change the actual HbA1c outcome, Clinical Score, PRI or CUSUM." "Penghantaran justifikasi tidak mengubah outcome HbA1c sebenar, Skor Klinikal, PRI atau CUSUM." %}</div>
+            <button type="submit" style="background:#6d3ec4;color:white;border:none;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;align-self:flex-start;">{% t "Submit for HOD review" "Hantar untuk semakan HOD" %}</button>
+        </form>
+    </details>
+    {% endif %}
+</div>

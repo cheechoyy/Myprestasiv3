@@ -581,3 +581,179 @@ class CusumEpisode(models.Model):
             f'{self.officer.username} - {self.module} '
             f'- Alert #{self.alert_number}'
         )
+
+
+# ==========================================
+# 8. FMS CLINICAL INTEGRITY (JUSTIFICATION & EXCLUSION)
+# ==========================================
+CLINICAL_JUSTIFICATION_REVIEW_CHOICES = (
+    ('PENDING', 'Pending Review'),
+    ('ACCEPTED', 'Accepted'),
+    ('NEEDS_MORE_INFO', 'Needs More Information'),
+    ('REJECTED', 'Rejected'),
+)
+
+CLINICAL_EXCLUSION_REASON_CHOICES = (
+    ('T1DM', 'Type 1 Diabetes Mellitus'),
+    ('GDM', 'Gestational Diabetes Mellitus'),
+    ('SEVERE_MENTAL', 'Severe Mental Illness'),
+    ('PALLIATIVE', 'Palliative Care'),
+)
+
+
+class ClinicalJustification(models.Model):
+    """Structured clinical justification linked to one assessment cycle.
+
+    Cycle identity is the pair (baseline_visit, cycle_no) because the
+    monitoring engine derives cycles deterministically from the baseline
+    procedure record and its ordinal restart number.
+    """
+
+    officer = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='clinical_justifications',
+    )
+    patient_ref = models.CharField(max_length=64, db_index=True)
+    baseline_visit = models.ForeignKey(
+        ProcedureLog,
+        on_delete=models.PROTECT,
+        related_name='clinical_justifications',
+    )
+    cycle_no = models.PositiveSmallIntegerField()
+    reason_factors = models.TextField()
+    intervention_taken = models.TextField()
+    follow_up_plan = models.TextField()
+    review_status = models.CharField(
+        max_length=20,
+        choices=CLINICAL_JUSTIFICATION_REVIEW_CHOICES,
+        default='PENDING',
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_clinical_justifications',
+    )
+    reviewed_at = models.DateTimeField(blank=True, null=True)
+    review_comment = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('baseline_visit', 'cycle_no'),
+                name='uniq_clinical_justification_cycle',
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f'Clinical justification {self.pk or "new"} - '
+            f'{self.officer.username} - cycle {self.cycle_no}'
+        )
+
+    def clean(self):
+        super().clean()
+        if self.cycle_no is not None and self.cycle_no < 1:
+            raise ValidationError({
+                'cycle_no': 'Nombor kitaran mesti 1 atau lebih.',
+            })
+        if self.baseline_visit_id:
+            baseline = self.baseline_visit
+            if self.officer_id and baseline.officer_id != self.officer_id:
+                raise ValidationError({
+                    'baseline_visit': 'Lawatan asas bukan milik pegawai ini.',
+                })
+            if baseline.clinical_domain == 'CTS':
+                raise ValidationError({
+                    'baseline_visit': 'Justifikasi klinikal hanya untuk FMS.',
+                })
+            if (baseline.patient_ref and self.patient_ref
+                    and baseline.patient_ref != self.patient_ref):
+                raise ValidationError({
+                    'patient_ref': 'Rujukan pesakit tidak sepadan dengan lawatan asas.',
+                })
+        if self.reviewed_by_id and self.reviewed_by_id == self.officer_id:
+            raise ValidationError({
+                'reviewed_by': 'Pelulus tidak boleh sama dengan pegawai justifikasi.',
+            })
+        if self.review_status != 'PENDING':
+            if not self.reviewed_by_id:
+                raise ValidationError({
+                    'reviewed_by': 'Penyemak HOD wajib bagi keputusan semakan.',
+                })
+            if not self.reviewed_at:
+                raise ValidationError({
+                    'reviewed_at': 'Masa semakan wajib bagi keputusan semakan.',
+                })
+        elif self.reviewed_by_id or self.reviewed_at:
+            raise ValidationError(
+                'Justifikasi belum disemak tidak boleh mengandungi maklumat semakan.'
+            )
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
+
+
+class ClinicalExclusion(models.Model):
+    """Prospective KPI exclusion with an effective date and audit trail.
+
+    Exclusions never terminate patient monitoring and never alter valid
+    outcomes or CUSUM observations completed before ``effective_from``.
+    """
+
+    officer = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='clinical_exclusions',
+    )
+    patient_ref = models.CharField(max_length=64, db_index=True)
+    reason = models.CharField(
+        max_length=30,
+        choices=CLINICAL_EXCLUSION_REASON_CHOICES,
+    )
+    effective_from = models.DateField()
+    recorded_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='recorded_clinical_exclusions',
+    )
+    verified_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_clinical_exclusions',
+    )
+    verified_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return (
+            f'Clinical exclusion {self.pk or "new"} - '
+            f'{self.officer.username} - {self.reason}'
+        )
+
+    def clean(self):
+        super().clean()
+        valid_reasons = {code for code, _label in CLINICAL_EXCLUSION_REASON_CHOICES}
+        if self.reason not in valid_reasons:
+            raise ValidationError({'reason': 'Sebab pengecualian tidak sah.'})
+        if not self.effective_from:
+            raise ValidationError({'effective_from': 'Tarikh efektif wajib diisi.'})
+        if not (self.patient_ref or '').strip():
+            raise ValidationError({'patient_ref': 'Rujukan pesakit wajib diisi.'})
+        if bool(self.verified_by_id) != bool(self.verified_at):
+            raise ValidationError(
+                'Pengesahan pengecualian memerlukan penyemak dan masa.'
+            )
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)

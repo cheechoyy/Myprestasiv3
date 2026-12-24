@@ -29,19 +29,19 @@
             </div>
 
             <div class="hod-underline-tabs">
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Patient" class="hod-underline-tab {% if active_tab == 'Patient' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Patient" class="hod-underline-tab {% if active_tab == 'Patient' %}active{% endif %}">
                     <span>{% t "Patient Satisfaction" %}</span>
                     {% with a=hod_module_alerts.mypsq %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=EI" class="hod-underline-tab {% if active_tab == 'EI' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=EI" class="hod-underline-tab {% if active_tab == 'EI' %}active{% endif %}">
                     <span>{% t "Stress Management" %}</span>
                     {% with a=hod_module_alerts.emotional_intelligence %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Teamwork" class="hod-underline-tab {% if active_tab == 'Teamwork' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Teamwork" class="hod-underline-tab {% if active_tab == 'Teamwork' %}active{% endif %}">
                     <span>{% t "Teamwork & Collaboration" %}</span>
                     {% with a=hod_module_alerts.teamwork %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Mentorship" class="hod-underline-tab {% if active_tab == 'Mentorship' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Mentorship" class="hod-underline-tab {% if active_tab == 'Mentorship' %}active{% endif %}">
                     <span>{% t "Training & Mentorship" %}</span>
                     {% with a=hod_module_alerts.mentorship %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>

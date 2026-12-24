@@ -2,6 +2,12 @@
 
 Gunakan dokumen ini apabila tugasan menyentuh perjalanan pengguna, pemilikan fungsi atau maksud metrik. Rujuk [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) untuk seni bina dan runtime serta [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) untuk konvensyen visual.
 
+## Hala tuju FMS dahulu
+
+FMS ialah satu-satunya laluan pembangunan klinikal aktif. Pembangunan ciri CTS ditangguhkan dan laluan sedia ada dilindungi melalui regresi. Sokongan khusus PEDS, ONG dan bidang lain ditangguhkan. [Kerangka ukuran](PERFORMANCE_MEASUREMENT.md) dan [pelan fasa](DEVELOPMENT_STATUS.md) merekod keutamaan FMS hingga AURA.
+
+Tiga peranan portal utama ialah Admin (`HPU_ADMIN`), `HOD` dan `STAFF`. `FACILITY`, `STATE` dan `NATIONAL` ialah skop HOD. FMS dan CTS ialah kepakaran. Kod turut mempunyai laluan audit `AUDITOR` sedia ada. Pembangunan harian menggunakan data sintetik melalui `config.settings_mock`.
+
 ## Perjalanan pengguna
 
 | Pengguna | Perjalanan utama dan hasil |

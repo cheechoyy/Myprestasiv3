@@ -31,19 +31,19 @@
             </div>
 
             <div class="hod-underline-tabs">
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Skills" class="hod-underline-tab {% if active_tab == 'Skills' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Skills" class="hod-underline-tab {% if active_tab == 'Skills' %}active{% endif %}">
                     <span>{% t "Clinical Delivery" %}</span>
                     {% with a=hod_module_alerts.clinical_delivery %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Documentation" class="hod-underline-tab {% if active_tab == 'Documentation' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Documentation" class="hod-underline-tab {% if active_tab == 'Documentation' %}active{% endif %}">
                     <span>{% t "Documentation" %}</span>
                     {% with a=hod_module_alerts.documentation %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Policies" class="hod-underline-tab {% if active_tab == 'Policies' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Policies" class="hod-underline-tab {% if active_tab == 'Policies' %}active{% endif %}">
                     <span>{% t "Adherence to Policies & Protocols" %}</span>
                     {% with a=hod_module_alerts.policies %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
-                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}&tab=Knowledge" class="hod-underline-tab {% if active_tab == 'Knowledge' %}active{% endif %}">
+                <a href="?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab=Knowledge" class="hod-underline-tab {% if active_tab == 'Knowledge' %}active{% endif %}">
                     <span>{% t "Knowledge & Competency" %}</span>
                     {% with a=hod_module_alerts.cpd %}{% if a.has_alert %}<span class="{% if a.tier == 'ALERT' %}hod-alert-pill{% else %}hod-pending-pill{% endif %}"><span class="hod-tab-dot"></span>{{ a.pill_text }}</span>{% endif %}{% endwith %}
                 </a>
@@ -55,7 +55,7 @@
                         <div>
                             <h3 style="color:#150a35; margin:0; font-size: 16px; font-weight: 900;">1. Clinical Delivery — CUSUM Surveillance &amp; Case Verification</h3>
                             <p style="margin: 3px 0 0 0; color: #6f628b; font-size: 12px; font-weight: 500;">
-                                Pemantauan kualiti klinikal berterusan berbanding penanda aras KKM (Target: 80%) serta pengesahan rekod kes pegawai.
+                                {% t "Outcome CUSUM from completed 183-day HbA1c cycles across all years, separate from the annual Clinical Score. KKM benchmark: 80%." "CUSUM Outcome daripada kitaran HbA1c 183 hari yang lengkap merentas semua tahun, berasingan daripada Skor Klinikal tahunan. Penanda aras KKM: 80%." %}
                             </p>
                         </div>
                         <span style="background: #f3edff; border: 1px solid #d8c7f4; color: #6d3ec4; font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px;">
@@ -65,30 +65,52 @@
 
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px;">
                         <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 12px; border-left: 4px solid #6d3ec4;">
-                            <div style="font-size: 10.5px; color: #6d3ec4; font-weight: 800; text-transform: uppercase;">Evaluated Diabetic Cohort (6-Mo)</div>
-                            <div style="font-size: 24px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ hba1c_cusum_data.numerator|default:0 }} / {{ hba1c_cusum_data.denominator|default:0 }} <span style="font-size: 12px; font-weight: 700; color: #6f628b;">Patients</span></div>
-                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{{ hba1c_cusum_data.pending_cohort|length }} {% t 'within a <6-month window' %} &bull; {{ hba1c_cusum_data.excluded_count|default:0 }} {% t 'are exempt' %}</div>
+                            <div style="font-size: 10.5px; color: #6d3ec4; font-weight: 800; text-transform: uppercase;">{% t "Successful / observations" "Berjaya / pemerhatian" %}</div>
+                            <div style="font-size: 24px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ hba1c_cusum_data.numerator|default:0 }} / {{ hba1c_cusum_data.denominator|default:0 }} <span style="font-size: 12px; font-weight: 700; color: #6f628b;">{% t "Cycles" "Kitaran" %}</span></div>
+                            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{{ hba1c_cusum_data.pending_count|default:0 }} {% t "awaiting completion" "menunggu selesai" %} &bull; {{ hba1c_cusum_data.excluded_cycle_count|default:0 }} {% t "cycles excluded" "kitaran dikecualikan" %}</div>
                         </div>
 
                         <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 12px; border-left: 4px solid #16a34a;">
-                            <div style="font-size: 10.5px; color: #16a34a; font-weight: 800; text-transform: uppercase;">HbA1c &ge;1% Reduction Rate</div>
-                            <div style="font-size: 24px; font-weight: 900; color: #16a34a; margin-top: 2px;">{{ fms_kadar_kawalan }}%</div>
-                            <div style="font-size: 11px; color: #16a34a; font-weight: 700; margin-top: 2px;">KKM Target: &ge; 80% (Until HbA1c &le; 7.0%)</div>
+                            <div style="font-size: 10.5px; color: #16a34a; font-weight: 800; text-transform: uppercase;">{% t "Surveillance success rate" "Kadar kejayaan pengawasan" %}</div>
+                            <div style="font-size: 24px; font-weight: 900; color: #150a35; margin-top: 2px;">{% if hba1c_cusum_data.denominator %}{{ fms_kadar_kawalan }}%{% else %}{% t "No evaluated cases" "Tiada kes dinilai" %}{% endif %}</div>
+                            <div style="font-size: 11px; color: #16a34a; font-weight: 700; margin-top: 2px;">KKM Target: &ge; 80%</div>
                         </div>
 
                         <div style="background: white; border: 1px solid #e7dff2; padding: 15px; border-radius: 12px; border-left: 4px solid {% if hba1c_cusum_data.cusum_state == 'ALERT' %}#dc2626{% elif hba1c_cusum_data.cusum_state == 'WATCH' %}#d97706{% else %}#150a35{% endif %};">
                             <div style="font-size: 10.5px; color: #150a35; font-weight: 800; text-transform: uppercase;">Bernoulli CUSUM Status</div>
                             <div style="font-size: 16px; font-weight: 900; color: {% if hba1c_cusum_data.cusum_state == 'ALERT' %}#dc2626{% elif hba1c_cusum_data.cusum_state == 'WATCH' %}#d97706{% else %}#150a35{% endif %}; margin-top: 6px;">{{ fms_prestasi }}</div>
-                            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">S_n = {{ hba1c_cusum_data.cusum_value|default:"0.000" }} (Watch: 2.25 | Alert: 4.5)</div>
+                            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">S_n = {{ hba1c_cusum_data.cusum_value|floatformat:3 }} (Watch: 2.25 | Alert: 4.5)</div>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px;">
+                        <div style="background: white; border: 1px solid #e7dff2; padding: 12px; border-radius: 10px;">
+                            <div style="font-size: 10px; color: #6f628b; font-weight: 800; text-transform: uppercase;">{% t "Observations" "Pemerhatian" %}</div>
+                            <div style="font-size: 18px; font-weight: 900; color: #150a35;">{{ hba1c_cusum_data.observation_count|default:0 }}</div>
+                        </div>
+                        <div style="background: white; border: 1px solid #e7dff2; padding: 12px; border-radius: 10px;">
+                            <div style="font-size: 10px; color: #6f628b; font-weight: 800; text-transform: uppercase;">{% t "Historical alerts" "Alert sejarah" %}</div>
+                            <div style="font-size: 18px; font-weight: 900; color: {% if hba1c_cusum_data.historical_alert_count %}#dc2626{% else %}#150a35{% endif %};">{{ hba1c_cusum_data.historical_alert_count|default:0 }}</div>
+                        </div>
+                        <div style="background: white; border: 1px solid #e7dff2; padding: 12px; border-radius: 10px;">
+                            <div style="font-size: 10px; color: #6f628b; font-weight: 800; text-transform: uppercase;">{% t "Historical peak" "Puncak sejarah" %}</div>
+                            <div style="font-size: 18px; font-weight: 900; color: #150a35;">{% if hba1c_cusum_data.historical_peak is not None %}{{ hba1c_cusum_data.historical_peak|floatformat:3 }}{% else %}—{% endif %}</div>
+                        </div>
+                        <div style="background: white; border: 1px solid #e7dff2; padding: 12px; border-radius: 10px;">
+                            <div style="font-size: 10px; color: #6f628b; font-weight: 800; text-transform: uppercase;">{% t "Last alert date" "Tarikh alert terakhir" %}</div>
+                            <div style="font-size: 14px; font-weight: 900; color: #150a35;">{{ hba1c_cusum_data.last_alert_date_display|default:"—" }}</div>
+                        </div>
+                        <div style="background: white; border: 1px solid #e7dff2; padding: 12px; border-radius: 10px;">
+                            <div style="font-size: 10px; color: #6f628b; font-weight: 800; text-transform: uppercase;">{% t "Surveillance period" "Tempoh pengawasan" %}</div>
+                            <div style="font-size: 12px; font-weight: 800; color: #150a35;">{{ hba1c_cusum_data.reporting_period_start_display }} – {{ hba1c_cusum_data.reporting_period_end_display }} <span style="font-weight: 600; color: #6f628b;">({% t "all years" "semua tahun" %})</span></div>
                         </div>
                     </div>
 
                     <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
                         {{ chart_html|safe }}
                         <div style="background: #faf8ff; border: 1px dashed #d8c7f4; border-radius: 10px; padding: 11px 15px; margin-top: 12px; font-size: 11.5px; color: #150a35; line-height: 1.55;">
-                            <b style="color: #6d3ec4;">📌 {% t "Official KKM Indicator-1 Formula" %} ({{ hba1c_cusum_data.cohort_mode_label }}):</b>
-                            <code>{% t "(Patients with HbA1c reduction ≥ 1% within 6 months / Total eligible diabetic patients) × 100" %}</code>.
-                            Apabila <b>&ge; 80% pesakit</b> berjaya menurunkan HbA1c &ge; 1% (atau mencapai &le; 7.0%), garis CUSUM kekal mendatar di paras <b>0.0 (In Control)</b>. Jika lengkung memanjat melepasi <b>2.25 (Watch)</b> atau <b>4.5 (Alert)</b>, sistem memberi isyarat awal kegagalan kawalan glisemik kohort.
+                            <b style="color: #6d3ec4;">📌 {% t "Outcome CUSUM" "CUSUM Outcome" %} ({{ hba1c_cusum_data.cohort_mode_label }})</b><br>
+                            {% t "Only completed 183-day cycles are observed: Achieved or Target Reached = success, Not Met = failure. Overdue, pending, ineligible and invalid cycles are excluded. IN CONTROL is a statistical signal and does not mean the 80% clinical benchmark has been achieved. Surveillance history is separate from the annual Clinical Score." "Hanya kitaran 183 hari yang lengkap diperhatikan: Dicapai atau Sasaran Dicapai = kejayaan, Tidak Dicapai = kegagalan. Melebihi tempoh, menunggu, tidak layak dan tidak sah dikecualikan. IN CONTROL ialah isyarat statistik dan bukan bukti penanda aras klinikal 80% telah dicapai. Sejarah pengawasan berasingan daripada Skor Klinikal tahunan." %}
                         </div>
 
                         {% if hba1c_cusum_data.evaluated_cohort or hba1c_cusum_data.pending_cohort %}
@@ -99,8 +121,9 @@
                                         <th>Patient Ref (PDPA)</th>
                                         <th>Baseline HbA1c</th>
                                         <th>6-Month Follow-Up</th>
-                                        <th>Reduction (&Delta;)</th>
-                                        <th>Indicator-1 Outcome</th>
+                                        <th>{% t "Reduction (percentage points)" "Penurunan (mata peratusan)" %}</th>
+                                        <th>{% t "Completed" "Selesai" %}</th>
+                                        <th>Outcome</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -108,8 +131,9 @@
                                     <tr>
                                         <td style="font-weight: 800; color: #150a35;">{{ pt.patient_ref }}</td>
                                         <td><b>{{ pt.baseline_hba1c|floatformat:1 }}%</b> <span style="font-size: 10.5px; color: #64748b;">({{ pt.baseline_date }})</span></td>
-                                        <td>{% if pt.followup_hba1c %}<b>{{ pt.followup_hba1c|floatformat:1 }}%</b> <span style="font-size: 10.5px; color: #64748b;">({{ pt.followup_date }})</span>{% else %}{{ pt.followup_date }}{% endif %}</td>
-                                        <td style="font-weight: 800; color: {% if pt.achieved %}#16a34a{% else %}#dc2626{% endif %};">{% if pt.followup_hba1c %}-{{ pt.reduction|floatformat:1 }}%{% else %}—{% endif %}</td>
+                                        <td>{% if pt.followup_hba1c != None %}<b>{{ pt.followup_hba1c|floatformat:1 }}%</b> <span style="font-size: 10.5px; color: #64748b;">({{ pt.followup_date }})</span>{% else %}{{ pt.followup_date }}{% endif %}</td>
+                                        <td style="font-weight: 800; color: {% if pt.achieved %}#16a34a{% else %}#dc2626{% endif %};">{% if pt.followup_hba1c != None %}{{ pt.reduction|floatformat:1 }}{% else %}—{% endif %}</td>
+                                        <td style="color: #64748b;">{{ pt.completed_date_display }}</td>
                                         <td>
                                             {% if pt.achieved %}
                                                 <span style="background: #dcfce7; color: #15803d; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 800;">✓ {{ pt.status_label }}</span>
@@ -122,8 +146,8 @@
                                     {% for pnd in hba1c_cusum_data.pending_cohort %}
                                     <tr style="background: #fffbeb;">
                                         <td style="font-weight: 800; color: #150a35;">{{ pnd.patient_ref }}</td>
-                                        <td><b>{{ pnd.baseline_hba1c|floatformat:1 }}%</b> <span style="font-size: 10.5px; color: #64748b;">({{ pnd.baseline_date }})</span></td>
-                                        <td colspan="2" style="color: #b45309; font-weight: 600;">{% t 'Awaiting follow-up reading (Remaining 6-month window:' 'Menunggu bacaan susulan (Baki tetingkap 6 bulan:' %} {{ pnd.days_remaining }} {% t 'days)' 'hari)' %}</td>
+                                        <td><b>{{ pnd.baseline_hba1c|floatformat:1 }}%</b> <span style="font-size: 10.5px; color: #64748b;">({{ pnd.baseline_date_display|default:pnd.baseline_date }})</span></td>
+                                        <td colspan="3" style="color: #b45309; font-weight: 600;">{% t 'Awaiting follow-up reading (Remaining 6-month window:' 'Menunggu bacaan susulan (Baki tetingkap 6 bulan:' %} {{ pnd.days_remaining }} {% t 'days)' 'hari)' %}</td>
                                         <td><span style="background: #fef3c7; color: #b45309; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 800;">⏳ Pending 6-Mo</span></td>
                                     </tr>
                                     {% endfor %}
@@ -137,7 +161,7 @@
                         <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 18px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e7dff2; padding-bottom: 10px; margin-bottom: 12px;">
                                 <h4 style="margin: 0; color: #150a35; font-size: 14px; font-weight: 800;">Clinical Case Verification Queue</h4>
-                                <span style="font-size: 11px; font-weight: 800; color: #6d3ec4; background: #f3edff; padding: 3px 10px; border-radius: 12px;">{{ pending_procedures|length }} Pending</span>
+                                <span style="font-size: 11px; font-weight: 800; color: #6d3ec4; background: #f3edff; padding: 3px 10px; border-radius: 12px;">{{ pending_procedure_count }} {% t "pending" "menunggu" %}{% if pending_procedure_count > 10 %} (10 {% t "shown" "dipaparkan" %}){% endif %}</span>
                             </div>
 
                             {% if pending_procedures %}
@@ -190,6 +214,8 @@
                             </form>
                         </div>
                     </div>
+
+                    {% include 'dashboard/components/_hod_clinical_integrity.html' %}
 
                 {% elif active_tab == 'Documentation' %}
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">

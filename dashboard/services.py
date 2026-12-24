@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta
 import math
 
+from django.conf import settings
 from django.db.models import Q, Sum
 from django.utils import timezone
 
@@ -8,6 +9,7 @@ from .models import (
     ProcedureLog, PolicyDeclaration, DocumentationLog,
     CPDClaim, ProductivityLog, InnovationProject,
     MyPSQFeedback, EmotionalReflection, PeerKudos, MentorshipSession,
+    ClinicalExclusion,
     KKM_CORE_DOMAINS, KKM_CORE_DOMAIN_LABELS, KKM_CORE_DOMAIN_WEIGHTS,
     KKM_RARE_DOMAINS,
     calculate_cpd_claim_points as _calculate_cpd_claim_points,
@@ -527,51 +529,36 @@ def build_cpd_trajectory(user, as_of=None):
     }
 
 
-def _kkm_hba1c_result(user, as_of=None):
-    """Kira attainment KKM Indicator-1 daripada bacaan HbA1c pesakit.
+FMS_MONTHLY_NEW_PATIENT_TARGET = 5
+FMS_ANNUAL_NEW_PATIENT_TARGET = 60
+DEFAULT_HBA1C_KPI_ELIGIBILITY_THRESHOLD = 12.0
+HBA1C_FALLBACK_THRESHOLD = 7.0
 
-    Kohort menggunakan pesakit T2DM yang mempunyai bacaan asas HbA1c > 10.0%
-    apabila kohort tersebut wujud; jika belum ada, pesakit tidak terkawal
-    (HbA1c > 7.0%) digunakan sebagai kohort sandaran. Sasaran adalah
-    pengurangan >= 1.0% atau HbA1c susulan <= 7.0% dalam tempoh 183 hari.
 
-    Fungsi ini tidak menggunakan data preview/simulasi. Ia mengembalikan
-    numerator, denominator dan senarai kohort supaya paparan Clinical dan
-    agregasi HOD menggunakan sumber yang sama.
+def get_hba1c_kpi_threshold():
+    """Ambang kelayakan KPI HbA1c asas FMS (default 12.0%).
+
+    Nilai ini ialah penanda aras khusus MyPrestasi yang boleh dikonfigurasi,
+    bukan ambang MOH asal. Ambang hanya menentukan kelayakan KPI, bukan
+    kebenaran mendaftar pesakit.
     """
-    if as_of is None:
-        as_of = timezone.localdate()
-    elif isinstance(as_of, datetime):
-        if timezone.is_naive(as_of):
-            as_of = timezone.make_aware(as_of)
-        as_of = timezone.localtime(as_of).date()
-    elif not isinstance(as_of, date):
-        raise TypeError('as_of mesti date, datetime atau None')
-
-    procedures = list(
-        ProcedureLog.objects.filter(
-            officer=user,
-            procedure_date__lte=as_of,
-        )
-        .prefetch_related('doc_logs')
-        .order_by('procedure_date', 'id')
+    value = getattr(
+        settings,
+        'HBA1C_KPI_ELIGIBILITY_THRESHOLD',
+        DEFAULT_HBA1C_KPI_ELIGIBILITY_THRESHOLD,
     )
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_HBA1C_KPI_ELIGIBILITY_THRESHOLD
 
-    result = {
-        'has_records': bool(procedures),
-        'evaluated_cohort': [],
-        'pending_cohort': [],
-        'excluded_count': 0,
-        'cohort_mode_label': 'Indicator-1 Cohort (Baseline HbA1c > 10.0%)',
-        'numerator': 0,
-        'denominator': 0,
-        'score': None,
-        'status': 'NO_DATA',
-        'reason': 'Tiada rekod prosedur.',
-    }
-    if not procedures:
-        return result
 
+def _hba1c_fallback_cohort_enabled():
+    return bool(getattr(settings, 'HBA1C_FALLBACK_COHORT_ENABLED', False))
+
+
+def _group_hba1c_patients(procedures):
+    """Kumpul prosedur mengikut kunci pesakit yang sama seperti kohort KKM."""
     patient_groups = {}
     for procedure in procedures:
         linked_docs = list(procedure.doc_logs.all())
@@ -590,31 +577,180 @@ def _kkm_hba1c_result(user, as_of=None):
                 'visits': [],
             }
         patient_groups[patient_key]['visits'].append(procedure)
+    return patient_groups
+
+
+def _legacy_hba1c_exclusion_signal(visit):
+    """Kod pengecualian teks legasi pada satu lawatan, atau None.
+
+    Teks legasi tiada tarikh kuat kuasa. Ia digunakan hanya untuk mengenal
+    pasti kes belum selesai, bukan untuk meneka tarikh berkuat kuasa.
+    """
+    diagnosis_blob = (
+        f"{visit.primary_diagnosis or ''} {visit.procedure_name or ''}"
+    ).lower()
+    comorbidities = [
+        str(item).lower() for item in (visit.comorbidities or [])
+    ]
+    if 't1dm' in diagnosis_blob or 'type 1' in diagnosis_blob:
+        return 'T1DM'
+    if 'gdm' in diagnosis_blob or 'gestational' in diagnosis_blob:
+        return 'GDM'
+    if any('severe mental' in item for item in comorbidities):
+        return 'SEVERE_MENTAL'
+    if any('palliative' in item for item in comorbidities):
+        return 'PALLIATIVE'
+    return None
+
+
+def _ordered_hba1c_visits(visits):
+    return sorted(
+        [
+            visit for visit in visits
+            if getattr(visit, 'procedure_date', None) is not None
+        ],
+        key=lambda visit: (visit.procedure_date, visit.id or 0),
+    )
+
+
+def _legacy_hba1c_exclusion_signal_for_patient(visits):
+    for visit in _ordered_hba1c_visits(visits):
+        signal = _legacy_hba1c_exclusion_signal(visit)
+        if signal:
+            return signal
+    return None
+
+
+def _is_hba1c_excluded(visits):
+    """Pengecualian teks legasi hanya jika hadir pada lawatan terawal.
+
+    Teks legasi pada lawatan kemudian adalah ambigu dan tidak boleh memadam
+    kitaran sejarah yang sah; kes tersebut dilaporkan melalui
+    ``unresolved_legacy_exclusions`` untuk tindakan HOD.
+    """
+    ordered = _ordered_hba1c_visits(visits)
+    if not ordered:
+        return False
+    return _legacy_hba1c_exclusion_signal(ordered[0]) is not None
+
+
+def _legacy_hba1c_exclusion_unresolved(visits):
+    return _legacy_hba1c_exclusion_signal_for_patient(visits) is not None
+
+
+def _verified_exclusion_effective_dates(officer, patient_refs):
+    """Peta patient_ref -> tarikh kuat kuasa pengecualian KPI disahkan."""
+    refs = {ref for ref in patient_refs if ref}
+    if officer is None or not refs:
+        return {}
+    rows = ClinicalExclusion.objects.filter(
+        officer=officer,
+        patient_ref__in=refs,
+        verified_by__isnull=False,
+        verified_at__isnull=False,
+    ).values_list('patient_ref', 'effective_from')
+    effective = {}
+    for patient_ref, effective_from in rows:
+        current = effective.get(patient_ref)
+        if current is None or effective_from < current:
+            effective[patient_ref] = effective_from
+    return effective
+
+
+def _is_t2dm_positive(visits):
+    """Kelayakan positif T2DM berdasarkan diagnosis/kondisi program."""
+    for visit in visits:
+        diagnosis_blob = (
+            f"{visit.primary_diagnosis or ''} {visit.procedure_name or ''}"
+        ).lower()
+        if 'type 2' in diagnosis_blob or 't2dm' in diagnosis_blob:
+            return True
+    return False
+
+
+def _valid_hba1c_visits(visits):
+    """First valid reading per day, in date/ID order, from T2DM diagnosis."""
+    readings = []
+    diagnosed = False
+    for visit in visits:
+        diagnosed = diagnosed or _is_t2dm_positive([visit])
+        if not diagnosed or visit.hba1c_percent is None:
+            continue
+        value = float(visit.hba1c_percent)
+        if not math.isfinite(value) or value <= 0:
+            continue
+        if not readings or readings[-1].procedure_date != visit.procedure_date:
+            readings.append(visit)
+    return readings
+
+
+def _kkm_hba1c_result(user, as_of=None):
+    """Kira attainment KKM Indicator-1 daripada bacaan HbA1c pesakit.
+
+    Kohort KPI menggunakan pesakit T2DM dengan bacaan asas HbA1c >= ambang
+    berkonfigurasi ``HBA1C_KPI_ELIGIBILITY_THRESHOLD`` (lalai 12.0%, penanda
+    aras khusus MyPrestasi, bukan ambang MOH asal). Kohort sandaran >7.0%
+    hanya aktif jika ``HBA1C_FALLBACK_COHORT_ENABLED`` diminta secara
+    eksplisit; lalainya dimatikan supaya tidak mengatasi ambang KPI. Sasaran
+    kekal: pengurangan >= 1.0% atau HbA1c susulan <= 7.0% dalam 183 hari.
+
+    Fungsi ini tidak menggunakan data preview/simulasi. Ia mengembalikan
+    numerator, denominator dan senarai kohort supaya paparan Clinical dan
+    agregasi HOD menggunakan sumber yang sama.
+    """
+    threshold = get_hba1c_kpi_threshold()
+    cohort_label = (
+        f'Indicator-1 Cohort (Baseline HbA1c >= {threshold:.1f}%)'
+    )
+    if as_of is None:
+        as_of = timezone.localdate()
+    elif isinstance(as_of, datetime):
+        if timezone.is_naive(as_of):
+            as_of = timezone.make_aware(as_of)
+        as_of = timezone.localtime(as_of).date()
+    elif not isinstance(as_of, date):
+        raise TypeError('as_of mesti date, datetime atau None')
+
+    procedures = list(
+        ProcedureLog.objects.filter(
+            officer=user,
+            procedure_date__lte=as_of,
+        )
+        .exclude(clinical_domain='CTS')
+        .prefetch_related('doc_logs')
+        .order_by('procedure_date', 'id')
+    )
+
+    result = {
+        'has_records': bool(procedures),
+        'evaluated_cohort': [],
+        'pending_cohort': [],
+        'excluded_count': 0,
+        'cohort_mode_label': cohort_label,
+        'eligibility_threshold': threshold,
+        'numerator': 0,
+        'denominator': 0,
+        'score': None,
+        'status': 'NO_DATA',
+        'reason': 'Tiada rekod prosedur.',
+        'unresolved_legacy_exclusions': [],
+    }
+    if not procedures:
+        return result
+
+    patient_groups = _group_hba1c_patients(procedures)
 
     eligible_patients = []
     for patient_key, patient_data in patient_groups.items():
         visits = patient_data['visits']
-        is_excluded = False
-        for visit in visits:
-            diagnosis_blob = (
-                f"{visit.primary_diagnosis or ''} {visit.procedure_name or ''}"
-            ).lower()
-            comorbidities = [
-                str(item).lower() for item in (visit.comorbidities or [])
-            ]
-            if (
-                't1dm' in diagnosis_blob
-                or 'type 1' in diagnosis_blob
-                or 'gdm' in diagnosis_blob
-                or 'gestational' in diagnosis_blob
-                or any(
-                    'severe mental' in item or 'palliative' in item
-                    for item in comorbidities
-                )
-            ):
-                is_excluded = True
-                break
-        if is_excluded:
+        legacy_signal = _legacy_hba1c_exclusion_signal_for_patient(visits)
+        if legacy_signal:
+            result['unresolved_legacy_exclusions'].append({
+                'patient_ref': patient_data['patient_ref'],
+                'reason': legacy_signal,
+                'applied_as_baseline': _is_hba1c_excluded(visits),
+            })
+        if _is_hba1c_excluded(visits):
             result['excluded_count'] += 1
             continue
 
@@ -628,26 +764,29 @@ def _kkm_hba1c_result(user, as_of=None):
 
     strict_cohort = [
         item for item in eligible_patients
-        if float(item['hba1c_visits'][0].hba1c_percent) > 10.0
+        if float(item['hba1c_visits'][0].hba1c_percent) >= threshold
     ]
     if strict_cohort:
         active_cohort = strict_cohort
-    else:
+    elif _hba1c_fallback_cohort_enabled():
         active_cohort = [
             item for item in eligible_patients
-            if float(item['hba1c_visits'][0].hba1c_percent) > 7.0
+            if float(item['hba1c_visits'][0].hba1c_percent) > HBA1C_FALLBACK_THRESHOLD
         ]
         if active_cohort:
             result['cohort_mode_label'] = (
-                'T2DM Uncontrolled Cohort (Baseline HbA1c > 7.0%)'
+                f'T2DM Uncontrolled Cohort '
+                f'(Baseline HbA1c > {HBA1C_FALLBACK_THRESHOLD:.1f}%)'
             )
+    else:
+        active_cohort = []
 
     if not active_cohort:
         if result['excluded_count'] and not eligible_patients:
             result['reason'] = 'Semua pesakit dikecualikan daripada kohort KKM.'
         elif eligible_patients:
             result['reason'] = (
-                'Tiada kohort T2DM tidak terkawal (HbA1c > 7.0%) '
+                f'Tiada kohort T2DM dengan asas HbA1c >= {threshold:.1f}% '
                 'bagi tempoh semasa.'
             )
         else:
@@ -752,6 +891,856 @@ def _kkm_hba1c_result(user, as_of=None):
     return result
 
 
+def get_fms_new_patient_registrations(user, as_of=None):
+    """Kira pendaftaran pesakit T2DM baharu dan kelayakan KPI Roadmap FMS.
+
+    Pendaftaran terbuka kepada semua pesakit baharu: dikira sekali bagi setiap
+    pesakit pada bacaan sah pertama sejak diagnosis T2DM, tanpa
+    mengira nilai HbA1c sebagai syarat kebenaran mendaftar. Ambang
+    berkonfigurasi ``HBA1C_KPI_ELIGIBILITY_THRESHOLD`` (lalai 12.0%) hanya
+    menentukan kelayakan KPI, iaitu asas HbA1c >= ambang. Kiraan bulanan dan
+    YTD menggunakan pendaftaran layak KPI berbanding sasaran 5 pesakit
+    sebulan dan 60 setahun. Fungsi ini tidak mengubah pengiraan outcome KKM
+    Indicator-1 (``_kkm_hba1c_result``).
+    """
+    if as_of is None:
+        as_of = timezone.localdate()
+    elif isinstance(as_of, datetime):
+        if timezone.is_naive(as_of):
+            as_of = timezone.make_aware(as_of)
+        as_of = timezone.localtime(as_of).date()
+    elif not isinstance(as_of, date):
+        raise TypeError('as_of mesti date, datetime atau None')
+
+    procedures = list(
+        ProcedureLog.objects.filter(
+            officer=user,
+            procedure_date__lte=as_of,
+        )
+        .exclude(clinical_domain='CTS')
+        .prefetch_related('doc_logs')
+        .order_by('procedure_date', 'id')
+    )
+
+    threshold = get_hba1c_kpi_threshold()
+    registrations = []
+    awaiting_baseline = []
+    patient_groups = _group_hba1c_patients(procedures)
+    exclusion_dates = _verified_exclusion_effective_dates(
+        user, (data['patient_ref'] for data in patient_groups.values()),
+    )
+    for patient_data in patient_groups.values():
+        visits = patient_data['visits']
+        if _is_hba1c_excluded(visits) or not _is_t2dm_positive(visits):
+            continue
+        # Pendaftaran berlaku pada bacaan HbA1c sah pertama (baseline program).
+        # Rekod lama tanpa baseline menunggu bacaan sah pertama; susulan dan
+        # pendua tidak boleh dianggap pendaftaran baharu.
+        hba1c_visits = _valid_hba1c_visits(visits)
+        if not hba1c_visits:
+            awaiting_baseline.append({
+                'patient_ref': patient_data['patient_ref'],
+                'first_visit_date': visits[0].procedure_date,
+            })
+            continue
+        baseline = hba1c_visits[0]
+        baseline_hba1c = float(baseline.hba1c_percent)
+        exclusion_from = exclusion_dates.get(patient_data['patient_ref'])
+        kpi_eligible = baseline_hba1c >= threshold
+        if exclusion_from is not None and exclusion_from <= baseline.procedure_date:
+            kpi_eligible = False
+        registrations.append({
+            'patient_ref': patient_data['patient_ref'],
+            'registered_on': baseline.procedure_date,
+            'baseline_hba1c': baseline_hba1c,
+            'kpi_eligible': kpi_eligible,
+        })
+    registrations.sort(key=lambda item: item['registered_on'])
+    eligible_registrations = [
+        item for item in registrations if item['kpi_eligible']
+    ]
+
+    target = FMS_MONTHLY_NEW_PATIENT_TARGET
+    annual_target = FMS_ANNUAL_NEW_PATIENT_TARGET
+    month_counts = {month: 0 for month in range(1, as_of.month + 1)}
+    month_registration_counts = {
+        month: 0 for month in range(1, as_of.month + 1)
+    }
+    ytd_count = 0
+    monthly_count = 0
+    monthly_registration_count = 0
+    for item in registrations:
+        registered_on = item['registered_on']
+        if (
+            registered_on.year == as_of.year
+            and registered_on.month == as_of.month
+        ):
+            monthly_registration_count += 1
+    for item in eligible_registrations:
+        registered_on = item['registered_on']
+        if registered_on.year != as_of.year:
+            continue
+        ytd_count += 1
+        month_counts[registered_on.month] += 1
+        if registered_on.month == as_of.month:
+            monthly_count += 1
+    for item in registrations:
+        registered_on = item['registered_on']
+        if (
+            registered_on.year == as_of.year
+            and registered_on.month in month_registration_counts
+        ):
+            month_registration_counts[registered_on.month] += 1
+
+    ytd_target = target * as_of.month
+    ytd_months = [
+        {
+            'month': month,
+            'count': month_counts[month],
+            'target': target,
+            'pct': min(100, int(round((month_counts[month] / float(target)) * 100))),
+        }
+        for month in range(1, as_of.month + 1)
+    ]
+    return {
+        'as_of': as_of,
+        'eligibility_threshold': threshold,
+        'target_per_month': target,
+        'annual_target': annual_target,
+        'registrations': registrations,
+        'eligible_registrations': eligible_registrations,
+        'awaiting_baseline': awaiting_baseline,
+        'monthly_count': monthly_count,
+        'monthly_registration_count': monthly_registration_count,
+        'monthly_target': target,
+        'monthly_pct': min(100, int(round((monthly_count / float(target)) * 100))),
+        'ytd_count': ytd_count,
+        'annual_count': ytd_count,
+        'annual_pct': min(100, int(round((ytd_count / float(annual_target)) * 100))),
+        'ytd_target': ytd_target,
+        'ytd_pct': (
+            min(100, int(round((ytd_count / float(ytd_target)) * 100)))
+            if ytd_target else 0
+        ),
+        'ytd_months': ytd_months,
+    }
+
+
+FMS_MONITORING_WINDOW_DAYS = 183
+FMS_MONITORING_MIN_REDUCTION = 1.0
+FMS_MONITORING_TARGET_HBA1C = 7.0
+
+_MONITORING_STATUS_LABELS = {
+    'ACHIEVED': 'Achieved',
+    'TARGET_REACHED': 'Target Reached',
+    'NOT_MET': 'Not Met',
+    'PENDING': 'Pending',
+    'OVERDUE': 'Overdue',
+    'CONTINUOUS_MONITORING': 'Continuous Monitoring',
+    'NO_BASELINE': 'No baseline HbA1c',
+    'NOT_ELIGIBLE': 'Not KPI eligible',
+}
+
+
+def _monitoring_cycle_entry(
+    cycle_no, baseline_visit, latest_visit, deadline, status, as_of,
+):
+    baseline_value = round(float(baseline_visit.hba1c_percent), 2)
+    latest_value = (
+        round(float(latest_visit.hba1c_percent), 2)
+        if latest_visit is not None else None
+    )
+    reduction = (
+        round(baseline_value - latest_value, 2)
+        if latest_value is not None else None
+    )
+    achieved = status in ('ACHIEVED', 'TARGET_REACHED')
+    completed = status in ('ACHIEVED', 'TARGET_REACHED', 'NOT_MET', 'OVERDUE')
+    if status in ('ACHIEVED', 'TARGET_REACHED') and latest_visit is not None:
+        completed_date = latest_visit.procedure_date
+    elif status == 'OVERDUE':
+        # Day 183 is still open for a first follow-up, including on 31 Dec.
+        completed_date = deadline + timedelta(days=1)
+    elif status == 'NOT_MET':
+        completed_date = deadline
+    else:
+        completed_date = None
+    return {
+        'cycle_no': cycle_no,
+        'baseline_hba1c': baseline_value,
+        'baseline_hba1c_display': f'{baseline_value:.1f}%',
+        'baseline_date': baseline_visit.procedure_date,
+        'baseline_date_display': baseline_visit.procedure_date.strftime('%d %b %Y'),
+        'baseline_visit_id': baseline_visit.id,
+        'latest_hba1c': latest_value,
+        'latest_hba1c_display': (
+            f'{latest_value:.1f}%' if latest_value is not None else '—'
+        ),
+        'latest_date': latest_visit.procedure_date if latest_visit else None,
+        'latest_date_display': (
+            latest_visit.procedure_date.strftime('%d %b %Y')
+            if latest_visit else '—'
+        ),
+        'reduction': reduction,
+        'reduction_display': (
+            f'{reduction:+.1f} pp' if reduction is not None else '—'
+        ),
+        'deadline_date': deadline,
+        'deadline_date_display': deadline.strftime('%d %b %Y'),
+        'days_to_deadline': (deadline - as_of).days,
+        'status': status,
+        'status_label': _MONITORING_STATUS_LABELS[status],
+        'completed': completed,
+        'completed_date': completed_date,
+        'completed_date_display': (
+            completed_date.strftime('%d %b %Y')
+            if completed_date is not None else '—'
+        ),
+        'achieved': achieved,
+        'target_reached': status == 'TARGET_REACHED',
+        'continuous_monitoring': status == 'ACHIEVED',
+        'window_days': FMS_MONITORING_WINDOW_DAYS,
+    }
+
+
+def get_fms_patient_monitoring(visits, as_of=None, threshold=None):
+    """Terbitkan kitaran pemantauan HbA1c berurutan bagi satu pesakit FMS.
+
+    Kitaran bermula pada bacaan HbA1c asas pertama yang layak (>= ambang KPI),
+    tidak bertindih, dan menggunakan tetingkap penilaian 183 hari. Pencapaian
+    ialah penurunan >= 1.0 mata peratus atau HbA1c <= 7.0%. Jika dicapai tetapi
+    HbA1c masih > 7.0%, kitaran ditutup sebagai ``ACHIEVED`` dan kitaran baharu
+    bermula pada bacaan pencapaian itu (pemantauan berterusan). Kegagalan atau
+    tempoh lampau dikekalkan sebagai sejarah ``OVERDUE`` dan kitaran seterusnya
+    bermula pada bacaan pertama selepas tarikh akhir. Rekod bertarikh masa
+    hadapan dan pendua pada tarikh yang sama diabaikan dengan selamat.
+    Fungsi ini tidak mengubah skor klinikal, penyebut, CUSUM atau PRI.
+    """
+    if as_of is None:
+        as_of = timezone.localdate()
+    elif isinstance(as_of, datetime):
+        if timezone.is_naive(as_of):
+            as_of = timezone.make_aware(as_of)
+        as_of = timezone.localtime(as_of).date()
+    elif not isinstance(as_of, date):
+        raise TypeError('as_of mesti date, datetime atau None')
+    if threshold is None:
+        threshold = get_hba1c_kpi_threshold()
+    else:
+        threshold = float(threshold)
+
+    fms_visits = [
+        visit for visit in visits
+        if visit.clinical_domain != 'CTS'
+        and visit.procedure_date is not None
+        and visit.procedure_date <= as_of
+    ]
+    fms_visits.sort(key=lambda visit: (visit.procedure_date, visit.id or 0))
+    hba1c_visits = _valid_hba1c_visits(fms_visits)
+
+    result = {
+        'as_of': as_of,
+        'eligibility_threshold': threshold,
+        'window_days': FMS_MONITORING_WINDOW_DAYS,
+        'target_hba1c': FMS_MONITORING_TARGET_HBA1C,
+        'min_reduction': FMS_MONITORING_MIN_REDUCTION,
+        'has_baseline': False,
+        'eligible': None,
+        'cycles': [],
+        'latest_hba1c': None,
+        'latest_hba1c_display': '—',
+        'latest_hba1c_date': None,
+        'monitoring_status': 'NO_BASELINE',
+        'monitoring_status_label': _MONITORING_STATUS_LABELS['NO_BASELINE'],
+        'continuous_monitoring': False,
+        'has_achievement': False,
+        'target_reached': False,
+        'legacy_exclusion_unresolved': False,
+        'legacy_exclusion_reason': None,
+        'legacy_exclusion_baseline': False,
+    }
+
+    legacy_signal = _legacy_hba1c_exclusion_signal_for_patient(fms_visits)
+    result.update({
+        'legacy_exclusion_unresolved': legacy_signal is not None,
+        'legacy_exclusion_reason': legacy_signal,
+        'legacy_exclusion_baseline': _is_hba1c_excluded(fms_visits),
+    })
+
+    # Pengecualian KPI tidak menghentikan pemantauan longitudinal pesakit.
+    if fms_visits and not _is_t2dm_positive(fms_visits):
+        result['monitoring_status'] = 'NOT_ELIGIBLE'
+        result['monitoring_status_label'] = _MONITORING_STATUS_LABELS['NOT_ELIGIBLE']
+        result['eligible'] = False
+        return result
+    if not hba1c_visits:
+        return result
+
+    latest_overall = hba1c_visits[-1]
+    latest_overall_value = round(float(latest_overall.hba1c_percent), 2)
+    result.update({
+        'has_baseline': True,
+        'latest_hba1c': latest_overall_value,
+        'latest_hba1c_display': f'{latest_overall_value:.1f}%',
+        'latest_hba1c_date': latest_overall.procedure_date,
+    })
+
+    baseline_first = hba1c_visits[0]
+    initial_baseline_value = float(baseline_first.hba1c_percent)
+    if initial_baseline_value < threshold:
+        result['monitoring_status'] = 'NOT_ELIGIBLE'
+        result['monitoring_status_label'] = _MONITORING_STATUS_LABELS['NOT_ELIGIBLE']
+        result['eligible'] = False
+        return result
+
+    result['eligible'] = True
+    cycles = []
+    current_index = 0
+    target_at_restart = False
+    while current_index < len(hba1c_visits):
+        baseline_visit = hba1c_visits[current_index]
+        baseline_value = round(float(baseline_visit.hba1c_percent), 2)
+        baseline_date = baseline_visit.procedure_date
+        deadline = baseline_date + timedelta(days=FMS_MONITORING_WINDOW_DAYS)
+        cycle_no = len(cycles) + 1
+
+        # Bacaan asas yang sudah mencapai sasaran <= 7.0% (contohnya selepas
+        # kitaran lampau) menamatkan pemantauan sebagai Target Reached.
+        if baseline_value <= FMS_MONITORING_TARGET_HBA1C:
+            # A late reading can establish current control, but cannot serve
+            # as both baseline and follow-up of a zero-day scored cycle.
+            target_at_restart = True
+            break
+
+        window_visits = [
+            visit for visit in hba1c_visits[current_index + 1:]
+            if 0 < (visit.procedure_date - baseline_date).days
+            <= FMS_MONITORING_WINDOW_DAYS
+        ]
+        achievement_index = None
+        for visit_index in range(current_index + 1, len(hba1c_visits)):
+            visit = hba1c_visits[visit_index]
+            delta_days = (visit.procedure_date - baseline_date).days
+            if delta_days <= 0:
+                continue
+            if delta_days > FMS_MONITORING_WINDOW_DAYS:
+                break
+            value = round(float(visit.hba1c_percent), 2)
+            reduction = round(baseline_value - value, 2)
+            if (
+                reduction >= FMS_MONITORING_MIN_REDUCTION
+                or value <= FMS_MONITORING_TARGET_HBA1C
+            ):
+                achievement_index = visit_index
+                break
+
+        if achievement_index is not None:
+            achievement_visit = hba1c_visits[achievement_index]
+            achievement_value = round(
+                float(achievement_visit.hba1c_percent), 2
+            )
+            status = (
+                'TARGET_REACHED'
+                if achievement_value <= FMS_MONITORING_TARGET_HBA1C
+                else 'ACHIEVED'
+            )
+            cycles.append(_monitoring_cycle_entry(
+                cycle_no, baseline_visit, achievement_visit, deadline,
+                status, as_of,
+            ))
+            if status == 'TARGET_REACHED':
+                break
+            # Pencapaian > 7.0%: kitaran baharu bermula pada bacaan ini.
+            current_index = achievement_index
+            continue
+
+        latest_in_window = window_visits[-1] if window_visits else None
+        has_followup = latest_in_window is not None
+        if has_followup and as_of >= deadline:
+            # Susulan sah wujud tetapi gagal sasaran sehingga tarikh akhir.
+            status = 'NOT_MET'
+        elif not has_followup and as_of > deadline:
+            # Tiada susulan sah dalam tempoh 183 hari.
+            status = 'OVERDUE'
+        else:
+            cycles.append(_monitoring_cycle_entry(
+                cycle_no, baseline_visit, latest_in_window, deadline,
+                'PENDING', as_of,
+            ))
+            break
+
+        cycles.append(_monitoring_cycle_entry(
+            cycle_no, baseline_visit, latest_in_window, deadline,
+            status, as_of,
+        ))
+        # Kitaran gagal/tempoh lampau dikekalkan; pemantauan bersambung pada
+        # bacaan sah pertama selepas tarikh akhir.
+        next_index = None
+        for offset, visit in enumerate(
+            hba1c_visits[current_index + 1:], start=current_index + 1
+        ):
+            if visit.procedure_date > deadline:
+                next_index = offset
+                break
+        if next_index is None:
+            break
+        current_index = next_index
+
+    result['cycles'] = cycles
+    result['target_reached'] = target_at_restart or bool(cycles and cycles[-1]['target_reached'])
+    result['has_achievement'] = any(cycle['achieved'] for cycle in cycles)
+    result['continuous_monitoring'] = bool(
+        result['has_achievement']
+        and not result['target_reached']
+        and latest_overall_value > FMS_MONITORING_TARGET_HBA1C
+    )
+
+    latest_cycle = cycles[-1] if cycles else None
+    if result['target_reached']:
+        summary_status = 'TARGET_REACHED'
+    elif result['continuous_monitoring'] and latest_cycle and (
+        latest_cycle['status'] in ('ACHIEVED', 'PENDING', 'NOT_MET')
+    ):
+        summary_status = 'CONTINUOUS_MONITORING'
+    elif latest_cycle:
+        summary_status = latest_cycle['status']
+    else:
+        summary_status = 'NO_BASELINE'
+    result['monitoring_status'] = summary_status
+    result['monitoring_status_label'] = _MONITORING_STATUS_LABELS[summary_status]
+    return result
+
+
+def get_fms_clinical_score(user, as_of=None, threshold=None):
+    """Kira Clinical Score FMS daripada kitaran pemantauan HbA1c yang lengkap.
+
+    Formula: Achieved / (Achieved + Not Met + Overdue) * 100. Hanya kitaran
+    yang selesai dalam tahun pelaporan ``as_of`` (termasuk pesakit rentas
+    tahun) dikira sekali. Kitaran PENDING, tidak layak dan tidak sah
+    dikecualikan. Denominator sifar memulangkan ``score=None`` (No Data).
+    Outcome Attainment = Achieved / (Achieved + Not Met); Follow-up
+    Completion = (Achieved + Not Met) / Denominator.
+    """
+    if as_of is None:
+        as_of = timezone.localdate()
+    elif isinstance(as_of, datetime):
+        if timezone.is_naive(as_of):
+            as_of = timezone.make_aware(as_of)
+        as_of = timezone.localtime(as_of).date()
+    elif not isinstance(as_of, date):
+        raise TypeError('as_of mesti date, datetime atau None')
+    if threshold is None:
+        threshold = get_hba1c_kpi_threshold()
+    else:
+        threshold = float(threshold)
+
+    procedures = list(
+        ProcedureLog.objects.filter(
+            officer=user,
+            procedure_date__lte=as_of,
+        )
+        .exclude(clinical_domain='CTS')
+        .prefetch_related('doc_logs')
+        .order_by('procedure_date', 'id')
+    )
+
+    completed_cycles = []
+    pending_cycles = []
+    unresolved_legacy_exclusions = []
+    eligible_patient_count = 0
+    awaiting_baseline_count = 0
+    patient_groups = _group_hba1c_patients(procedures)
+    exclusion_dates = _verified_exclusion_effective_dates(
+        user, (data['patient_ref'] for data in patient_groups.values()),
+    )
+    for patient_data in patient_groups.values():
+        visits = patient_data['visits']
+        patient_ref = patient_data['patient_ref']
+        legacy_signal = _legacy_hba1c_exclusion_signal_for_patient(visits)
+        if legacy_signal:
+            unresolved_legacy_exclusions.append({
+                'patient_ref': patient_ref,
+                'reason': legacy_signal,
+                'applied_as_baseline': _is_hba1c_excluded(visits),
+            })
+        if _is_hba1c_excluded(visits) or not _is_t2dm_positive(visits):
+            continue
+        exclusion_from = exclusion_dates.get(patient_ref)
+        exclusion_active = (
+            exclusion_from is not None and exclusion_from <= as_of
+        )
+        monitoring = get_fms_patient_monitoring(
+            visits, as_of=as_of, threshold=threshold,
+        )
+        if not monitoring['has_baseline']:
+            if not exclusion_active:
+                awaiting_baseline_count += 1
+            continue
+        if not monitoring['eligible']:
+            continue
+        if not exclusion_active:
+            eligible_patient_count += 1
+        for cycle in monitoring['cycles']:
+            entry = dict(cycle)
+            entry['patient_ref'] = patient_ref
+            if cycle['status'] == 'PENDING':
+                if exclusion_active:
+                    continue
+                pending_cycles.append(entry)
+                continue
+            completed_on = cycle.get('completed_date')
+            if (
+                exclusion_from is not None
+                and completed_on is not None
+                and completed_on >= exclusion_from
+            ):
+                continue
+            if (
+                cycle.get('completed')
+                and completed_on is not None
+                and completed_on <= as_of
+                and completed_on.year == as_of.year
+            ):
+                completed_cycles.append(entry)
+
+    achieved = sum(
+        1 for cycle in completed_cycles
+        if cycle['status'] in ('ACHIEVED', 'TARGET_REACHED')
+    )
+    not_met = sum(
+        1 for cycle in completed_cycles if cycle['status'] == 'NOT_MET'
+    )
+    overdue = sum(
+        1 for cycle in completed_cycles if cycle['status'] == 'OVERDUE'
+    )
+    denominator = len(completed_cycles)
+    outcome_denominator = achieved + not_met
+    score = (
+        _clamp_score(round((achieved / float(denominator)) * 100.0, 1))
+        if denominator else None
+    )
+    outcome_attainment = (
+        _clamp_score(
+            round((achieved / float(outcome_denominator)) * 100.0, 1)
+        )
+        if outcome_denominator else None
+    )
+    followup_completion = (
+        _clamp_score(
+            round(((achieved + not_met) / float(denominator)) * 100.0, 1)
+        )
+        if denominator else None
+    )
+
+    if score is not None:
+        status = _score_status(score)
+        reason = None
+    elif pending_cycles:
+        status = 'PENDING_VERIFICATION'
+        reason = 'Kitaran pemantauan HbA1c masih menunggu tarikh akhir.'
+    else:
+        status = 'NO_DATA'
+        reason = 'Tiada kitaran pemantauan HbA1c lengkap untuk dinilai.'
+
+    return {
+        'as_of': as_of,
+        'reporting_year': as_of.year,
+        'eligibility_threshold': threshold,
+        'has_records': bool(procedures),
+        'eligible_patient_count': eligible_patient_count,
+        'awaiting_baseline_count': awaiting_baseline_count,
+        'numerator': achieved,
+        'denominator': denominator,
+        'score': score,
+        'outcome_attainment': outcome_attainment,
+        'outcome_numerator': achieved,
+        'outcome_denominator': outcome_denominator,
+        'followup_completion': followup_completion,
+        'followup_numerator': achieved + not_met,
+        'followup_denominator': denominator,
+        'counts': {
+            'achieved': achieved,
+            'not_met': not_met,
+            'overdue': overdue,
+            'completed': denominator,
+            'pending': len(pending_cycles),
+        },
+        'completed_cycles': completed_cycles,
+        'pending_cycles': pending_cycles,
+        'unresolved_legacy_exclusions': unresolved_legacy_exclusions,
+        'status': status,
+        'reason': reason,
+    }
+
+
+def get_fms_outcome_cusum(user, as_of=None, threshold=None, parameters=None):
+    """Terbitkan pemerhatian CUSUM Outcome FMS daripada kitaran lengkap sahaja.
+
+    Setiap kitaran pemantauan HbA1c yang telah selesai (``ACHIEVED`` /
+    ``TARGET_REACHED`` atau ``NOT_MET``) menjadi satu pemerhatian:
+    pencapaian = kejayaan, kegagalan sasaran = kegagalan. ``OVERDUE``,
+    ``PENDING``, kitaran tidak layak dan rekod tidak sah dikecualikan.
+    Pemerhatian disusun mengikut tarikh selesai dengan pemecah seri
+    deterministik dan sejarah rentas tahun dikekalkan. Fungsi ini tidak
+    mengubah skor klinikal tahunan.
+    """
+    from .cusum import CusumParameters, bernoulli_cusum
+
+    if as_of is None:
+        as_of = timezone.localdate()
+    elif isinstance(as_of, datetime):
+        if timezone.is_naive(as_of):
+            as_of = timezone.make_aware(as_of)
+        as_of = timezone.localtime(as_of).date()
+    elif not isinstance(as_of, date):
+        raise TypeError('as_of mesti date, datetime atau None')
+    if threshold is None:
+        threshold = get_hba1c_kpi_threshold()
+    else:
+        threshold = float(threshold)
+    params = parameters or CusumParameters(p0=0.20, p1=0.35, h=4.5)
+
+    procedures = []
+    if user is not None:
+        procedures = list(
+            ProcedureLog.objects.filter(
+                officer=user,
+                procedure_date__lte=as_of,
+            )
+            .exclude(clinical_domain='CTS')
+            .prefetch_related('doc_logs')
+            .order_by('procedure_date', 'id')
+        )
+
+    observations = []
+    pending_cohort = []
+    unresolved_legacy_exclusions = []
+    excluded_patient_count = 0
+    excluded_cycle_count = 0
+    overdue_count = 0
+    eligible_patient_count = 0
+    awaiting_baseline_count = 0
+    patient_groups = _group_hba1c_patients(procedures)
+    exclusion_dates = _verified_exclusion_effective_dates(
+        user, (data['patient_ref'] for data in patient_groups.values()),
+    )
+
+    for patient_data in patient_groups.values():
+        visits = patient_data['visits']
+        patient_ref = patient_data['patient_ref']
+        legacy_signal = _legacy_hba1c_exclusion_signal_for_patient(visits)
+        if legacy_signal:
+            unresolved_legacy_exclusions.append({
+                'patient_ref': patient_ref,
+                'reason': legacy_signal,
+                'applied_as_baseline': _is_hba1c_excluded(visits),
+            })
+        if _is_hba1c_excluded(visits) or not _is_t2dm_positive(visits):
+            excluded_patient_count += 1
+            continue
+        exclusion_from = exclusion_dates.get(patient_ref)
+        exclusion_active = (
+            exclusion_from is not None and exclusion_from <= as_of
+        )
+        monitoring = get_fms_patient_monitoring(
+            visits, as_of=as_of, threshold=threshold,
+        )
+        if not monitoring['has_baseline']:
+            if not exclusion_active:
+                awaiting_baseline_count += 1
+            continue
+        if not monitoring['eligible']:
+            continue
+        if not exclusion_active:
+            eligible_patient_count += 1
+        for cycle in monitoring['cycles']:
+            status = cycle['status']
+            completed_on = cycle.get('completed_date')
+            if (
+                exclusion_from is not None
+                and completed_on is not None
+                and completed_on >= exclusion_from
+            ):
+                excluded_cycle_count += 1
+                continue
+            if status == 'PENDING':
+                if exclusion_active:
+                    excluded_cycle_count += 1
+                    continue
+                pending_entry = dict(cycle)
+                pending_entry['patient_ref'] = patient_ref
+                pending_entry['days_remaining'] = max(
+                    0, cycle.get('days_to_deadline', 0)
+                )
+                pending_cohort.append(pending_entry)
+                continue
+            if status in ('ACHIEVED', 'TARGET_REACHED'):
+                if (
+                    not cycle.get('completed')
+                    or completed_on is None
+                    or completed_on > as_of
+                ):
+                    excluded_cycle_count += 1
+                    continue
+                is_failure = False
+            elif status == 'NOT_MET':
+                if (
+                    not cycle.get('completed')
+                    or completed_on is None
+                    or completed_on > as_of
+                ):
+                    excluded_cycle_count += 1
+                    continue
+                is_failure = True
+            else:
+                # OVERDUE, tidak layak atau status tidak sah tidak masuk CUSUM.
+                if status == 'OVERDUE':
+                    overdue_count += 1
+                excluded_cycle_count += 1
+                continue
+
+            baseline_date = cycle['baseline_date']
+            latest_date = cycle.get('latest_date')
+            observations.append({
+                'patient_ref': patient_ref,
+                'cycle_no': cycle['cycle_no'],
+                'baseline_visit_id': cycle.get('baseline_visit_id') or 0,
+                'status': status,
+                'status_label': cycle['status_label'],
+                'achieved': not is_failure,
+                'is_failure': is_failure,
+                'baseline_hba1c': cycle['baseline_hba1c'],
+                'baseline_date': baseline_date.strftime('%d %b %Y'),
+                'baseline_date_iso': baseline_date,
+                'latest_hba1c': cycle.get('latest_hba1c'),
+                'latest_date': latest_date,
+                'followup_hba1c': cycle.get('latest_hba1c'),
+                'followup_date': (
+                    latest_date.strftime('%d %b %Y')
+                    if latest_date is not None else 'No 6M HbA1c'
+                ),
+                'reduction': cycle.get('reduction'),
+                'reduction_display': cycle.get('reduction_display'),
+                'deadline_date': cycle.get('deadline_date'),
+                'deadline_date_display': cycle.get('deadline_date_display'),
+                'completed_date': completed_on,
+                'completed_date_display': completed_on.strftime('%d %b %Y'),
+            })
+
+    observations.sort(key=lambda item: (
+        item['completed_date'],
+        str(item['patient_ref'] or ''),
+        item['cycle_no'],
+        item['baseline_visit_id'],
+    ))
+    outcomes = [item['is_failure'] for item in observations]
+    cusum_res = bernoulli_cusum(outcomes, params)
+    steps = []
+    for step, observation in zip(cusum_res.steps, observations):
+        entry = dict(observation)
+        entry.update({
+            'sequence': step.sequence,
+            'increment': step.increment,
+            'cusum_before': step.cusum_before,
+            'cusum_value': step.cusum_value,
+            'state': step.state,
+            'alert_triggered': step.alert_triggered,
+        })
+        steps.append(entry)
+
+    alerts = []
+    for alert in cusum_res.alerts:
+        observation = observations[alert.sequence - 1]
+        alerts.append({
+            'alert_number': alert.alert_number,
+            'sequence': alert.sequence,
+            'cusum_value': alert.cusum_value,
+            'observation_count': alert.observation_count,
+            'completed_date': observation['completed_date'],
+            'completed_date_display': observation['completed_date_display'],
+            'patient_ref': observation['patient_ref'],
+            'cycle_no': observation['cycle_no'],
+        })
+
+    denominator = len(observations)
+    success_count = sum(
+        1 for item in observations if not item['is_failure']
+    )
+    failure_count = denominator - success_count
+    attainment_rate = (
+        _clamp_score(round((success_count / float(denominator)) * 100.0, 1))
+        if denominator else None
+    )
+    historical_peak = (
+        max(step['cusum_value'] for step in steps) if steps else None
+    )
+    last_alert = alerts[-1] if alerts else None
+    period_start = (
+        observations[0]['completed_date'] if observations else None
+    )
+    period_end = as_of
+    reporting_period_label = (
+        f'{period_start.strftime("%d %b %Y")} – '
+        f'{period_end.strftime("%d %b %Y")}'
+        if period_start is not None
+        else f'Through {period_end.strftime("%d %b %Y")}'
+    )
+
+    return {
+        'as_of': as_of,
+        'eligibility_threshold': threshold,
+        'parameters': {
+            'p0': params.p0,
+            'p1': params.p1,
+            'h': params.h,
+            'watch_threshold': params.watch_threshold,
+        },
+        'has_records': bool(procedures),
+        'eligible_patient_count': eligible_patient_count,
+        'awaiting_baseline_count': awaiting_baseline_count,
+        'excluded_count': excluded_patient_count,
+        'excluded_cycle_count': excluded_cycle_count,
+        'overdue_count': overdue_count,
+        'pending_count': len(pending_cohort),
+        'pending_cohort': pending_cohort,
+        'unresolved_legacy_exclusions': unresolved_legacy_exclusions,
+        'observations': observations,
+        'evaluated_cohort': observations,
+        'steps': steps,
+        'alerts': alerts,
+        'numerator': success_count,
+        'denominator': denominator,
+        'observation_count': denominator,
+        'success_count': success_count,
+        'failure_count': failure_count,
+        'attainment_rate': attainment_rate,
+        'cusum_value': cusum_res.cusum_value,
+        'cusum_state': cusum_res.state,
+        'state': cusum_res.state,
+        'historical_alert_count': cusum_res.alert_count,
+        'alert_count': cusum_res.alert_count,
+        'historical_peak': historical_peak,
+        'last_alert_date': (
+            last_alert['completed_date'] if last_alert else None
+        ),
+        'last_alert_date_display': (
+            last_alert['completed_date_display'] if last_alert else '—'
+        ),
+        'reporting_period_start': period_start,
+        'reporting_period_end': period_end,
+        'reporting_period_start_display': (
+            period_start.strftime('%d %b %Y')
+            if period_start is not None else '—'
+        ),
+        'reporting_period_end_display': period_end.strftime('%d %b %Y'),
+        'reporting_period_label': reporting_period_label,
+        'cohort_mode_label': (
+            'Completed 183-day cycles '
+            f'(Baseline HbA1c >= {threshold:.1f}%)'
+        ),
+    }
+
+
 def get_module_scores(user, as_of=None):
     """
     Kira skor 0-100 untuk 10 modul berdasarkan data DB sebenar.
@@ -773,18 +1762,28 @@ def get_module_scores(user, as_of=None):
     # 1. Clinical Delivery
     department = getattr(getattr(user, 'profile', None), 'department', None)
     if department == 'FMS':
-        kkm_result = _kkm_hba1c_result(user, as_of=as_of)
+        clinical = get_fms_clinical_score(user, as_of=as_of)
         modules.append(_module_result(
             'clinical_delivery', 'Clinical Delivery',
-            score=kkm_result['score'],
-            n=kkm_result['denominator'],
-            denominator=kkm_result['denominator'],
-            raw_value=kkm_result['numerator'],
-            status=kkm_result['status'],
-            reason=kkm_result['reason'],
-            has_records=kkm_result['has_records'],
-            source='ProcedureLog.hba1c_percent (KKM Indicator-1)',
+            score=clinical['score'],
+            n=clinical['denominator'],
+            denominator=clinical['denominator'],
+            raw_value=clinical['numerator'],
+            status=clinical['status'],
+            reason=clinical['reason'],
+            has_records=clinical['has_records'],
+            source='ProcedureLog.hba1c_percent (KKM Indicator-1 monitoring cycles)',
             target=80,
+            breakdown={
+                'outcome_attainment': clinical['outcome_attainment'],
+                'outcome_numerator': clinical['outcome_numerator'],
+                'outcome_denominator': clinical['outcome_denominator'],
+                'followup_completion': clinical['followup_completion'],
+                'followup_numerator': clinical['followup_numerator'],
+                'followup_denominator': clinical['followup_denominator'],
+                'counts': clinical['counts'],
+                'reporting_year': clinical['reporting_year'],
+            },
         ))
     else:
         # Laluan lama dikekalkan untuk jabatan bukan FMS (cth. CTS).

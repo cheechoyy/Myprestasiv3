@@ -3,7 +3,7 @@
 <html lang="{{ current_lang|default:'en' }}" data-lang="{{ current_lang|default:'en' }}" {% if request.session.dark_mode %}class="dark"{% endif %}>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0{% if section != 'Profile' %}, maximum-scale=1.0, user-scalable=no{% endif %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0{% if section != 'Profile' and section != 'Performance' %}, maximum-scale=1.0, user-scalable=no{% endif %}">
     <title>{% t "Staff Portal - MyPrestasi" %}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
@@ -73,7 +73,7 @@
                 var NS = 'http://www.w3.org/2000/svg';
                 var defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS(NS, 'defs'), svg.firstChild);
                 var rect = bg.getBoundingClientRect();
-                var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, r = rect.width / 2;
+                var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, r = (gd.id === 'staff-holistic-radar' ? rect.height : rect.width) / 2;
                 var range = (gd.layout && gd.layout.polar && gd.layout.polar.radialaxis && gd.layout.polar.radialaxis.range) || [0, 100];
                 var maxV = range[1] || 100;
                 // Hentian ikut skala skor yang sama dengan titik radar (SCORE_STOPS)
@@ -237,11 +237,16 @@
                         if (gd && gd.on) gd.on('plotly_afterplot', run);   // kekalkan gradient selepas saiz semula
                     });
                 }
+                if (el === 'staff-holistic-radar') window.performanceRadarReady = result;
                 return result;
             };
         })();
     </script>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% if section == 'Performance' %}
+        {% include 'dashboard/components/_performance_styles.html' %}
+        <script src="{% static 'js/performance.js' %}" defer></script>
+    {% endif %}
     {% if section == 'Profile' %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endif %}
     <!-- DARK MODE: dipasang sebelum halaman dilukis (tiada kelipan putih), pilihan disimpan dalam pelayar -->
     <script>

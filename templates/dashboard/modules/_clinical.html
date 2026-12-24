@@ -1,4 +1,64 @@
 {% load static i18n_extras %}
+{% if staff_dept == "FMS" %}
+<style>
+    .fms-anthro-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; }
+    .fms-derived-input { width: 100%; padding: 10px; background: #faf8ff; border: 1.5px solid #d8c7f4; color: #150a35; font-weight: 800; font-size: 13px; cursor: not-allowed; pointer-events: none; }
+    input.fms-derived-input[type="text"] { background: #faf8ff !important; border-color: #d8c7f4 !important; color: #150a35 !important; }
+    .fms-comorbid-sub { margin-top: 12px; padding: 12px 14px; background: #faf8ff; border: 1px solid #d8c7f4; border-left: 4px solid #6d3ec4; border-radius: 10px; }
+    .fms-comorbid-sub[hidden], .fms-other-spec[hidden] { display: none !important; }
+    .fms-other-spec { margin-top: 10px; }
+    .fms-exclusion-note { margin: 0 0 10px 0; padding: 9px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #64748b; font-size: 11.5px; line-height: 1.45; }
+    .fms-helper-note { margin: 6px 0 0 0; font-size: 11px; color: #64748b; line-height: 1.45; }
+    .fms-lifestyle-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .fms-lifestyle-card { background: #ffffff; border: 1px solid #e7dff2; border-left: 4px solid #6d3ec4; border-radius: 10px; padding: 12px 14px; min-width: 0; }
+    .fms-conditional[hidden] { display: none !important; }
+    .fms-section5-reminder { margin: 0 0 15px 0; padding: 9px 12px; background: #f8fafc; border-left: 3px solid #cbd5e1; border-radius: 6px; color: #64748b; font-size: 11.5px; line-height: 1.45; }
+    .fms-section5-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; align-items: stretch; margin-bottom: 20px; }
+    .fms-section5-card { background: #ffffff; border: 1px solid #e7dff2; border-radius: 12px; padding: 15px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; height: 100%; }
+    .fms-section5-card-heading { font-size: 12px; font-weight: 800; color: #6d3ec4; margin-bottom: 10px; }
+    .fms-section5-specialty { grid-column: 1 / -1; }
+    .fms-section5-pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .fms-section5-specialty-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .fms-section5-field { min-width: 0; }
+    .fms-section5-field :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+    select.fms-derived-input { background: #faf8ff !important; border-color: #d8c7f4 !important; color: #150a35 !important; cursor: not-allowed; pointer-events: none; }
+    html.dark .fms-lifestyle-card { background: var(--dk-surface) !important; border-color: var(--dk-border) !important; }
+    html.dark .fms-helper-note { color: #a8a0c0 !important; }
+    html.dark .fms-anthro-panel, html.dark .fms-comorbid-sub, html.dark .fms-exclusion-note { border-color: var(--dk-border) !important; }
+    html.dark .fms-comorbid-sub { background: var(--dk-surface) !important; }
+    html.dark .fms-exclusion-note { background: var(--dk-surface-2) !important; color: #a8a0c0 !important; }
+    html.dark .fms-anthro-heading, html.dark .fms-derived-label { color: var(--dk-accent) !important; }
+    html.dark .fms-derived-input { background: var(--dk-surface-2) !important; border-color: var(--dk-border) !important; color: var(--dk-text) !important; }
+    html.dark .fms-section5-reminder { background: var(--dk-surface-2) !important; border-left-color: var(--dk-border) !important; color: #a8a0c0 !important; }
+    html.dark .fms-section5-card { background: var(--dk-surface) !important; border-color: var(--dk-border) !important; }
+    html.dark .fms-section5-card-heading { color: var(--dk-accent) !important; }
+    @media (max-width: 1180px) {
+        .fms-anthro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .fms-lifestyle-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .fms-section5-specialty-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+        .fms-section5-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 760px) {
+        .fms-anthro-grid { grid-template-columns: minmax(0, 1fr); }
+        .fms-lifestyle-grid { grid-template-columns: minmax(0, 1fr); }
+        .fms-section5-pair-grid, .fms-section5-specialty-grid { grid-template-columns: minmax(0, 1fr); }
+        #clinDeliveryEntryPane [style*="grid-template-columns"],
+        #clinDeliveryEntryPane :is(.grid-2, .grid-3, .grid-4),
+        #clinDeliveryPatientsPane .grid-4 {
+            grid-template-columns: minmax(0, 1fr) !important;
+        }
+        #clinDeliveryEntryPane :is(input, select, div),
+        #clinDeliveryPatientsPane :is(div, a) {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        #clinDeliveryEntryPane [style*="display: flex"] { flex-wrap: wrap; }
+    }
+</style>
+{% endif %}
 <div class="clinical-page">
 <!-- MODERN FLOATING OFFICER PROFILE BANNER (NO LEFT BORDER) -->
             <div style="background: white; border: 1px solid #d8c7f4; padding: 12px 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 10px 25px -5px rgba(21, 10, 53, 0.05); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
@@ -59,10 +119,10 @@
                             + New Entry
                         </button>
                         <button type="button" id="btn-clinDelivery-patients" onclick="toggleWorkspaceMode('clinDelivery', 'patients')" style="background: {% if clinical_subview == 'patients' %}#6d3ec4{% else %}transparent{% endif %}; color: {% if clinical_subview == 'patients' %}white{% else %}#150a35{% endif %}; border: none; padding: 8px 15px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
-                            My Patients ({{ patient_total_count|default:0 }})
+                            {% t "My Patients" "Pesakit Saya" %} ({{ patient_total_count|default:0 }})
                         </button>
                         <button type="button" id="btn-clinDelivery-history" onclick="toggleWorkspaceMode('clinDelivery', 'history')" style="background: transparent; color: #150a35; border: none; padding: 8px 15px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s;">
-                            View History ({{ procedure_log_count|default:0 }})
+                            {% t "View History" "Lihat Sejarah" %} ({{ procedure_log_count|default:0 }})
                         </button>
                     </div>
                 </div>
@@ -190,7 +250,7 @@
                         </div>
 
                         <div style="display: flex; gap: 15px; margin-top: 25px;">
-                            <button type="button" class="submit-btn" style="background-color: #8554d4; margin-top: 0; width: 30%;">Save Draft</button>
+                            <button type="button" class="submit-btn" style="background-color: #8554d4; margin-top: 0; width: 30%;" disabled>{% t "Draft unavailable" "Draf tidak tersedia" %}</button>
                             <button type="submit" class="submit-btn" style="background-color: #6d3ec4; margin-top: 0; flex-grow: 1;">Save & Add Operative Record</button>
                         </div>
                     </form>
@@ -204,15 +264,25 @@
                             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
                                 <h4 style="margin: 0; color: #6d3ec4; font-size: 14px; font-weight: 800;">General Information (FMS)</h4>
                                 <span id="fmsVisitTypeBadge" style="font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: white; color: #6d3ec4; border: 1px solid #d8c7f4;">
-                                    ● 1st Visit • Baseline Encounter
+                                    ● Visit type confirmed on save
                                 </span>
                             </div>
-                            <!-- Clinic Location dikekalkan secara tersembunyi (hidden) supaya pemprosesan POST Django tidak ralat -->
+                            {% if demo_fms_facilities is not None %}
+                            <label for="demo-fms-site">{% if is_bm %}Klinik{% else %}Clinic{% endif %}</label>
+                            <select id="demo-fms-site" name="facility" required>
+                                {% for facility in demo_fms_facilities %}
+                                <option value="{{ facility }}">{{ facility|location_label }}</option>
+                                {% empty %}
+                                <option value="">—</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
                             <input type="hidden" name="facility" value="Klinik Kesihatan Medong">
+                            {% endif %}
                             <input type="hidden" id="fmsIsFollowupInput" name="is_followup_visit" value="0">
                             <div style="max-width: 320px;">
                                 <label style="margin-top:0; color: #150a35; font-weight: 700;">Date Encounter <span style="color:red;">*</span></label>
-                                <input type="date" name="procedure_date" required style="background:white; border-color: #d8c7f4;">
+                                <input type="date" id="fms_procedure_date" name="procedure_date" oninput="calculateFmsAge()" onchange="calculateFmsAge()" required style="background:white; border-color: #d8c7f4;">
                             </div>
                         </div>
 
@@ -222,39 +292,54 @@
                                 SECTION 1 : PATIENT PARTICULARS & DEMOGRAPHICS
                             </h4>
                         </div>
+                        <p role="note" style="margin: 0 0 15px 0; padding: 9px 12px; background: #faf8ff; border-left: 3px solid #d8c7f4; border-radius: 6px; color: #6f628b; font-size: 11.5px; line-height: 1.45;">
+                            {% t "Clinical exclusion reminder: Bedridden, psychiatric and frail patients may require individual clinical assessment and justification before KPI inclusion." "Peringatan pengecualian klinikal: Pesakit katil, psikiatri dan lemah mungkin memerlukan penilaian klinikal dan justifikasi individu sebelum dimasukkan dalam KPI." %}
+                        </p>
 
-                        <!-- Row 1: Clinic MRN, Patient Name & National ID / NRIC -->
+                        <!-- Row 1: Optional MRN, CCMS ID & TPC ID -->
                         <div class="grid-3" style="margin-bottom: 15px;">
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Clinic Registration No. (MRN) <span style="color:red;">*</span></label>
-                                <input type="text" id="fms_mrn_input" name="patient_id" placeholder="e.g. RN-202601" oninput="checkFmsVisitType()" required style="background:white; border-color:#d8c7f4; font-weight:700;">
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Clinic Registration No. (MRN)" "No. Pendaftaran Klinik (MRN)" %}</label>
+                                <input type="text" id="fms_mrn_input" name="patient_id" placeholder="e.g. RN-202601" oninput="checkFmsVisitType()" style="background:white; border-color:#d8c7f4; font-weight:700;">
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Patient Full Name <span style="color:red;">*</span></label>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "CCMS ID" "ID CCMS" %}</label>
+                                <input type="text" id="fms_ccms_id" name="patient_ccms_id" maxlength="50" placeholder="e.g. CCMS-001234" style="background:white; border-color:#d8c7f4; font-weight:600;">
+                            </div>
+                            <div>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "TPC ID" "ID TPC" %}</label>
+                                <input type="text" id="fms_tpc_id" name="patient_tpc_id" maxlength="50" placeholder="e.g. TPC-001234" style="background:white; border-color:#d8c7f4; font-weight:600;">
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Patient Name & Mandatory NRIC (primary identifier) -->
+                        <div class="grid-2" style="margin-bottom: 15px;">
+                            <div>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Patient Full Name" "Nama Penuh Pesakit" %} <span style="color:red;">*</span></label>
                                 <input type="text" name="patient_name" placeholder="Full Patient Name" required style="background:white; border-color:#d8c7f4;">
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">National ID / NRIC <span style="color:red;">*</span></label>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "National ID / NRIC" "No. Pengenalan Negara / NRIC" %} <span style="color:red;">*</span></label>
                                 <input type="text" id="fms_nric" name="patient_nric" placeholder="e.g. 680718-01-2337" oninput="parseFmsNRIC()" required style="background:white; border-color:#d8c7f4; font-weight:600;">
                             </div>
                         </div>
 
-                        <!-- Row 2: Date of Birth, Age, Age Group, Gender & Ethnic Group -->
+                        <!-- Row 3: Date of Birth, Age, Age Group, Gender & Ethnic Group -->
                         <div style="display: grid; grid-template-columns: 1.2fr 0.8fr 1.2fr 1fr 1.2fr; gap: 12px; margin-bottom: 25px;">
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Date of Birth <span style="color:red;">*</span></label>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Date of Birth" "Tarikh Lahir" %} <span style="color:red;">*</span></label>
                                 <input type="date" id="fms_dob" name="patient_dob" onchange="calculateFmsAge()" required style="background:white; border-color:#d8c7f4; width:100%;">
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">Age</label>
-                                <input type="text" id="fms_age" name="patient_age" readonly style="background:#faf8ff; border-color:#d8c7f4; font-weight:800; color:#150a35; width:100%;">
+                                <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Age" "Umur" %}</label>
+                                <input type="text" id="fms_age" name="patient_age" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input" style="background:#faf8ff; border-color:#d8c7f4; font-weight:800; color:#150a35; width:100%; pointer-events:none;">
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">Age Group</label>
-                                <input type="text" id="fms_age_group" name="patient_age_group" readonly style="background:#faf8ff; border-color:#d8c7f4; font-weight:700; color:#150a35; font-size:11.5px; width:100%;">
+                                <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Age Group" "Kumpulan Umur" %}</label>
+                                <input type="text" id="fms_age_group" name="patient_age_group" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input" style="background:#faf8ff; border-color:#d8c7f4; font-weight:700; color:#150a35; font-size:11.5px; width:100%; pointer-events:none;">
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Gender (M/F) <span style="color:red;">*</span></label>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Gender (M/F)" "Jantina (M/F)" %} <span style="color:red;">*</span></label>
                                 <div class="radio-group" style="display: flex; gap: 12px; align-items: center; margin-top: 10px;">
                                     <label style="margin:0; font-weight:600; color:#150a35; cursor:pointer; display:flex; align-items:center; gap:4px; font-size:12px;">
                                         <input type="radio" id="gender_male" name="patient_gender" value="Male" checked> M
@@ -265,7 +350,7 @@
                                 </div>
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Ethnic Group</label>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Ethnic Group" "Kumpulan Etnik" %}</label>
                                 <select name="patient_ethnic" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
                                     <option value="Malay" selected>Malay</option>
                                     <option value="Chinese">Chinese</option>
@@ -275,41 +360,188 @@
                             </div>
                         </div>
 
-                        <!-- ANTHROPOMETRY: HEIGHT, WEIGHT & AUTO-CALCULATED BMI -->
-                        <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; padding: 14px 18px; border-radius: 12px; margin-bottom: 25px;">
-                            <div style="font-size: 11px; font-weight: 800; color: #6d3ec4; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
-                                <span>📐 Anthropometry & Body Mass Index (BMI)</span>
+                        <!-- ANTHROPOMETRY: HEIGHT, WEIGHT, WAIST & AUTO-CALCULATED BMI -->
+                        <div class="fms-anthro-panel" style="background: #faf8ff; border: 1.5px dashed #d8c7f4; padding: 14px 18px; border-radius: 12px; margin-bottom: 25px;">
+                            <div class="fms-anthro-heading" style="font-size: 11px; font-weight: 800; color: #6d3ec4; text-transform: uppercase; margin-bottom: 10px;">
+                                <span>{% t "Anthropometry & Vital Signs" "Antropometri & Tanda Vital" %}</span>
                             </div>
-                            <div class="grid-3" style="align-items: flex-end;">
+                            <div class="fms-anthro-grid">
                                 <div>
-                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Height (cm)</label>
-                                    <input type="number" id="fms_height" name="height_cm" min="50" max="250" step="0.5" placeholder="e.g. 165" oninput="calculateFmsBMI()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Height (cm)" "Tinggi (cm)" %}</label>
+                                    <input type="number" id="fms_height" name="height_cm" min="50" max="250" step="0.5" inputmode="decimal" placeholder="e.g. 165" oninput="calculateFmsBMI()" onchange="calculateFmsBMI()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
                                 </div>
                                 <div>
-                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Weight (kg)</label>
-                                    <input type="number" id="fms_weight" name="weight_kg" min="20" max="300" step="0.1" placeholder="e.g. 78.5" oninput="calculateFmsBMI()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Weight (kg)" "Berat (kg)" %}</label>
+                                    <input type="number" id="fms_weight" name="weight_kg" min="20" max="300" step="0.1" inputmode="decimal" placeholder="e.g. 78.5" oninput="calculateFmsBMI()" onchange="calculateFmsBMI()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
                                 </div>
                                 <div>
-                                    <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">Calculated BMI (kg/m²)</label>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <input type="text" id="fms_bmi_display" name="calculated_bmi" readonly style="background: white; border: 1.5px solid #d8c7f4; color: #150a35; font-weight: 900; cursor: not-allowed; width: 50%; padding: 10px; font-size: 13px;">
-                                        <span id="fms_bmi_badge" style="font-size: 11px; font-weight: 800; padding: 7px 10px; border-radius: 8px; display: none; white-space: nowrap;"></span>
-                                    </div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Waist Circumference (cm)" "Lilitan Pinggang (cm)" %} <span style="color:#6f628b; font-weight:600;">{% t "(Optional)" "(Pilihan)" %}</span></label>
+                                    <input type="number" id="fms_waist" name="waist_circumference_cm" min="0.1" step="0.1" inputmode="decimal" placeholder="e.g. 85.5" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                </div>
+                                <div>
+                                    <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Calculated BMI (kg/m²)" "BMI Dikira (kg/m²)" %}</label>
+                                    <input type="text" id="fms_bmi_display" name="calculated_bmi" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                </div>
+                                <div>
+                                    <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "BMI Classification (Adult)" "Klasifikasi BMI (Dewasa)" %}</label>
+                                    <input type="text" id="fms_bmi_classification" name="bmi_classification" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input" style="font-size: 12px;">
+                                </div>
+                                <div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Blood Pressure (mmHg)" "Tekanan Darah (mmHg)" %} <span style="color:red;">*</span></label>
+                                    <input type="text" id="fms_bp_input" name="bp" inputmode="numeric" autocomplete="off" placeholder="e.g. 135/85" oninput="autoEvaluateFmsTarget()" style="background:white; border-color:#d8c7f4; font-weight:700;" required>
+                                </div>
+                                <div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Pulse Rate (bpm)" "Kadar Nadi (bpm)" %} <span style="color:#6f628b; font-weight:600;">{% t "(Optional)" "(Pilihan)" %}</span></label>
+                                    <input type="number" id="fms_pulse_rate" name="pulse_rate" min="1" step="1" inputmode="numeric" placeholder="e.g. 78" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
                                 </div>
                             </div>
                         </div>
 
-                        <!-- SECTION 2 : CHRONIC DISEASE & DIABETES DIAGNOSIS -->
+                        <!-- SECTION 2 : COMORBIDITIES & CLINICAL EXCLUSION -->
                         <div style="border-left: 3px solid #6d3ec4; padding-left: 8px; margin-top: 25px; margin-bottom: 15px;">
                             <h4 style="color: #150a35; margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-                                SECTION 2 : CHRONIC DISEASE & DIABETES DIAGNOSIS
+                                {% t "SECTION 2 : COMORBIDITIES & CLINICAL EXCLUSION" "SEKSYEN 2 : KOMORBIDITI & PENGECUALIAN KLINIKAL" %}
+                            </h4>
+                        </div>
+                        <p role="note" class="fms-exclusion-note">
+                            {% t "Clinical exclusions require individual assessment. Selecting a comorbidity does not automatically establish KPI exclusion." "Pengecualian klinikal memerlukan penilaian individu. Memilih komorbiditi tidak secara automatik menetapkan pengecualian KPI." %}
+                        </p>
+                        <label style="margin-top: 0;">{% t "Comorbidities & Clinical Exclusion" "Komorbiditi & Pengecualian Klinikal" %}</label>
+                        <div class="checkbox-container grid-3" style="border-left: 4px solid #f59e0b; background:#fffbeb; border-color:#fef3c7;">
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_none" name="comorbidities" value="None"> {% t "None" "Tiada" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_htn" name="comorbidities" value="Hypertension"> {% t "Hypertension" "Hipertensi" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_chd" name="comorbidities" value="Ischaemic Heart Disease"> {% t "Coronary Heart Disease (CHD / IHD)" "Penyakit Jantung Koronari (CHD / IHD)" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_pvd" name="comorbidities" value="Peripheral Vascular Disease (PVD)"> {% t "Peripheral Vascular Disease (PVD)" "Penyakit Vaskular Periferi (PVD)" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_cva" name="comorbidities" value="History of CVA / Stroke"> {% t "History of CVA / Stroke" "Sejarah CVA / Strok" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_ckd" name="comorbidities" value="Chronic Kidney Disease (CKD)"> {% t "Chronic Kidney Disease (CKD)" "Penyakit Buah Pinggang Kronik (CKD)" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_smi" name="comorbidities" value="Severe Mental Illness"> {% t "Severe Mental Illness" "Penyakit Mental Teruk" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_palliative" name="comorbidities" value="Palliative Care"> {% t "Palliative Care" "Penjagaan Paliatif" %}</label>
+                            <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_comorbid_other" name="comorbidities" value="Other Comorbidities"> {% t "Other Comorbidities" "Komorbiditi Lain" %}</label>
+                        </div>
+                        <div id="fms_chd_details" class="fms-comorbid-sub" hidden>
+                            <div style="font-size:11.5px; font-weight:800; color:#6d3ec4; text-transform:uppercase; margin-bottom:8px;">{% t "Coronary Heart Disease Details" "Butiran Penyakit Jantung Koronari" %}</div>
+                            <div class="checkbox-container grid-3" style="margin-bottom:0; background:#ffffff; border-color:#e7dff2; border-left:4px solid #6d3ec4; padding:12px;">
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="chd_subtypes" value="Stable Angina" disabled> {% t "Stable Angina" "Angina Stabil" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="chd_subtypes" value="Unstable Angina" disabled> {% t "Unstable Angina" "Angina Tidak Stabil" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="chd_subtypes" value="Previous STEMI" disabled> {% t "Previous STEMI" "STEMI Sebelum Ini" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="chd_subtypes" value="Previous NSTEMI" disabled> {% t "Previous NSTEMI" "NSTEMI Sebelum Ini" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="chd_subtypes" value="Previous PCI / Stent" disabled> {% t "Previous PCI / Stent" "PCI / Stent Sebelum Ini" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="chd_subtypes" value="Previous CABG" disabled> {% t "Previous CABG" "CABG Sebelum Ini" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_chd_other" name="chd_subtypes" value="Other CHD" disabled> {% t "Other CHD" "CHD Lain" %}</label>
+                            </div>
+                            <div id="fms_chd_other_wrap" class="fms-other-spec" hidden>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Other CHD — specify" "CHD Lain — nyatakan" %}</label>
+                                <input type="text" id="fms_chd_other_specify" name="chd_other_specify" maxlength="200" placeholder="e.g. Chronic total occlusion" disabled style="background:white; border-color:#d8c7f4; width:100%;">
+                            </div>
+                        </div>
+                        <div id="fms_pvd_details" class="fms-comorbid-sub" hidden>
+                            <div style="font-size:11.5px; font-weight:800; color:#6d3ec4; text-transform:uppercase; margin-bottom:8px;">{% t "Peripheral Vascular Disease Details" "Butiran Penyakit Vaskular Periferi" %}</div>
+                            <div class="checkbox-container grid-3" style="margin-bottom:0; background:#ffffff; border-color:#e7dff2; border-left:4px solid #6d3ec4; padding:12px;">
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="pvd_subtypes" value="Peripheral Arterial Disease (PAD)" disabled> {% t "Peripheral Arterial Disease (PAD)" "Penyakit Arteri Periferi (PAD)" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="pvd_subtypes" value="Intermittent Claudication" disabled> {% t "Intermittent Claudication" "Klaudikasi Intermiten" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="pvd_subtypes" value="Chronic Limb-Threatening Ischaemia" disabled> {% t "Chronic Limb-Threatening Ischaemia" "Isemia Mengancam Anggota Kronik" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="pvd_subtypes" value="Previous Peripheral Revascularisation" disabled> {% t "Previous Peripheral Revascularisation" "Revaskularisasi Periferi Sebelum Ini" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" name="pvd_subtypes" value="Vascular-related Amputation" disabled> {% t "Vascular-related Amputation" "Amputasi Berkaitan Vaskular" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_pvd_other" name="pvd_subtypes" value="Other PVD" disabled> {% t "Other PVD" "PVD Lain" %}</label>
+                            </div>
+                            <div id="fms_pvd_other_wrap" class="fms-other-spec" hidden>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Other PVD — specify" "PVD Lain — nyatakan" %}</label>
+                                <input type="text" id="fms_pvd_other_specify" name="pvd_other_specify" maxlength="200" placeholder="e.g. Aortic aneurysm" disabled style="background:white; border-color:#d8c7f4; width:100%;">
+                            </div>
+                        </div>
+                        <div id="fms_comorbid_other_wrap" class="fms-other-spec" hidden>
+                            <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Other Comorbidities — specify" "Komorbiditi Lain — nyatakan" %}</label>
+                            <input type="text" id="fms_comorbid_other_specify" name="comorbidities_other_specify" maxlength="200" placeholder="e.g. Hypothyroidism" disabled style="background:white; border-color:#d8c7f4; width:100%;">
+                        </div>
+                        <div style="margin-top: 16px;">
+                            <label style="margin-top: 0;">{% t "Lifestyle Risk Factors" "Faktor Risiko Gaya Hidup" %}</label>
+                            <input type="checkbox" id="fms_active_smoker_hidden" name="comorbidities" value="Active Smoker" hidden disabled>
+                            <input type="checkbox" id="fms_obesity_hidden" name="comorbidities" value="Obesity (BMI > 27.5)" hidden disabled>
+                            <div class="fms-lifestyle-grid">
+                                <div class="fms-lifestyle-card">
+                                    <div style="font-size:12px; font-weight:800; color:#6d3ec4; margin-bottom:8px;">{% t "Smoking History" "Sejarah Merokok" %}</div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Smoking Status" "Status Merokok" %}</label>
+                                    <select id="fms_smoking_status" name="smoking_status" onchange="syncFmsLifestyleSections()" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
+                                        <option value="Never smoker">{% t "Never smoker" "Tidak pernah merokok" %}</option>
+                                        <option value="Current smoker">{% t "Current smoker" "Perokok semasa" %}</option>
+                                        <option value="Former smoker">{% t "Former smoker" "Bekas perokok" %}</option>
+                                        <option value="Not assessed" selected>{% t "Not assessed" "Belum dinilai" %}</option>
+                                    </select>
+                                    <div id="fms_smoking_details" class="fms-conditional" hidden>
+                                        <div class="grid-2" style="gap:10px; margin-top:10px;">
+                                            <div>
+                                                <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Cigarettes per day" "Rokok sehari" %}</label>
+                                                <input type="number" id="fms_cigs_per_day" name="cigarettes_per_day" min="1" max="200" step="1" inputmode="numeric" placeholder="e.g. 20" oninput="calculateFmsPackYears()" onchange="calculateFmsPackYears()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            </div>
+                                            <div>
+                                                <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Years smoked" "Tahun merokok" %}</label>
+                                                <input type="number" id="fms_years_smoked" name="years_smoked" min="0" max="120" step="0.1" inputmode="decimal" placeholder="e.g. 15" oninput="calculateFmsPackYears()" onchange="calculateFmsPackYears()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            </div>
+                                        </div>
+                                        <div style="margin-top:10px;">
+                                            <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Calculated Pack Years" "Tahun Pek Dikira" %}</label>
+                                            <input type="text" id="fms_pack_years" name="pack_years" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                        </div>
+                                        <p class="fms-helper-note">{% t "Pack Years = (Cigarettes per day ÷ 20) × Years smoked." "Tahun Pek = (Rokok sehari ÷ 20) × Tahun merokok." %}</p>
+                                    </div>
+                                </div>
+                                <div class="fms-lifestyle-card">
+                                    <div style="font-size:12px; font-weight:800; color:#6d3ec4; margin-bottom:8px;">{% t "Alcohol Consumption" "Pengambilan Alkohol" %}</div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Alcohol Status" "Status Alkohol" %}</label>
+                                    <select id="fms_alcohol_status" name="alcohol_status" onchange="syncFmsLifestyleSections()" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
+                                        <option value="Never drinker">{% t "Never drinker" "Tidak pernah minum" %}</option>
+                                        <option value="Current drinker">{% t "Current drinker" "Peminum semasa" %}</option>
+                                        <option value="Former drinker">{% t "Former drinker" "Bekas peminum" %}</option>
+                                        <option value="Not assessed" selected>{% t "Not assessed" "Belum dinilai" %}</option>
+                                    </select>
+                                    <div id="fms_alcohol_details" class="fms-conditional" hidden>
+                                        <div class="grid-2" style="gap:10px; margin-top:10px;">
+                                            <div>
+                                                <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Standard drinks per drinking day" "Minuman standard sehari minum" %}</label>
+                                                <input type="number" id="fms_alcohol_drinks" name="alcohol_standard_drinks_per_day" min="0" max="50" step="0.1" inputmode="decimal" placeholder="e.g. 3" oninput="calculateFmsAlcoholWeek()" onchange="calculateFmsAlcoholWeek()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            </div>
+                                            <div>
+                                                <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Drinking days per week (0–7)" "Hari minum seminggu (0–7)" %}</label>
+                                                <input type="number" id="fms_alcohol_days" name="alcohol_drinking_days_per_week" min="0" max="7" step="1" inputmode="numeric" placeholder="e.g. 2" oninput="calculateFmsAlcoholWeek()" onchange="calculateFmsAlcoholWeek()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            </div>
+                                            <div>
+                                                <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Duration of consumption (years)" "Tempoh pengambilan (tahun)" %}</label>
+                                                <input type="number" id="fms_alcohol_duration" name="alcohol_duration_years" min="0" max="100" step="0.1" inputmode="decimal" placeholder="e.g. 10" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            </div>
+                                            <div>
+                                                <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Average standard drinks per week" "Purata minuman standard seminggu" %}</label>
+                                                <input type="text" id="fms_alcohol_week" name="alcohol_standard_drinks_per_week" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                            </div>
+                                        </div>
+                                        <p class="fms-helper-note">{% t "Standard drink definition used: 1 standard drink = 10 g of pure alcohol. Standard drinks per week = Standard drinks per drinking day × Drinking days per week. Duration is kept separate." "Definisi minuman standard yang digunakan: 1 minuman standard = 10 g alkohol tulen. Minuman standard seminggu = Minuman standard sehari minum × Hari minum seminggu. Tempoh diasingkan." %}</p>
+                                    </div>
+                                </div>
+                                <div class="fms-lifestyle-card">
+                                    <div style="font-size:12px; font-weight:800; color:#6d3ec4; margin-bottom:8px;">{% t "Physical Activity" "Aktiviti Fizikal" %}</div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Activity Level" "Tahap Aktiviti" %}</label>
+                                    <select id="fms_physical_activity" name="physical_activity" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
+                                        <option value="Sedentary lifestyle">{% t "Sedentary lifestyle" "Gaya hidup sedentari" %}</option>
+                                        <option value="Light physical activity">{% t "Light physical activity" "Aktiviti fizikal ringan" %}</option>
+                                        <option value="Moderate physical activity">{% t "Moderate physical activity" "Aktiviti fizikal sederhana" %}</option>
+                                        <option value="Vigorous physical activity">{% t "Vigorous physical activity" "Aktiviti fizikal cergas" %}</option>
+                                        <option value="Not assessed" selected>{% t "Not assessed" "Belum dinilai" %}</option>
+                                    </select>
+                                    <p class="fms-helper-note">{% t "Patients not assessed are not classified as healthy or unhealthy." "Pesakit yang belum dinilai tidak diklasifikasikan sebagai sihat atau tidak sihat." %}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SECTION 3 : CHRONIC DISEASE & DIABETES DIAGNOSIS -->
+                        <div style="border-left: 3px solid #6d3ec4; padding-left: 8px; margin-top: 25px; margin-bottom: 15px;">
+                            <h4 style="color: #150a35; margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
+                                {% t "SECTION 3 : CHRONIC DISEASE & DIABETES DIAGNOSIS" "SEKSYEN 3 : PENYAKIT KRONIK & DIAGNOSIS DIABETES" %}
                             </h4>
                         </div>
 
-                        <div class="grid-3" style="margin-bottom: 15px;">
+                        <div class="grid-4" style="margin-bottom: 15px;">
                             <div>
                                 <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Primary Chronic Disease Monitored <span style="color:red;">*</span></label>
-                                <select name="procedure_name" required style="background:white; border-color:#d8c7f4; font-weight:600;">
+                                <select id="fms_procedure_name" name="procedure_name" required onchange="syncFmsDmType(); checkFmsVisitType()" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
                                     <option value="Type 2 Diabetes Mellitus (T2DM)">Type 2 Diabetes Mellitus (T2DM)</option>
                                     <option value="Hypertension">Hypertension</option>
                                     <option value="Asthma / COPD">Asthma / COPD</option>
@@ -317,61 +549,43 @@
                                 </select>
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Diabetes Type</label>
-                                <select name="dm_type" style="background:white; border-color:#d8c7f4; font-weight:600;">
-                                    <option value="Type 2 Diabetes Mellitus (T2DM)" selected>Type 2 DM (T2DM)</option>
-                                    <option value="Type 1 Diabetes Mellitus (T1DM)">Type 1 DM (T1DM)</option>
-                                    <option value="Gestational Diabetes Mellitus (GDM)">Gestational DM (GDM)</option>
-                                    <option value="Secondary / Other Specific Types">Secondary / Other Specific Types</option>
-                                </select>
+                                <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Diabetes Type (Auto)" "Jenis Diabetes (Auto)" %}</label>
+                                <input type="text" id="fms_dm_type_display" name="dm_type_display" value="Type 2 Diabetes Mellitus (T2DM)" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                <input type="hidden" id="fms_dm_type" name="dm_type" value="Type 2 Diabetes Mellitus (T2DM)">
                             </div>
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Duration of Illness</label>
-                                <select name="duration_illness" style="background:white; border-color:#d8c7f4; font-weight:600;">
-                                    <option value="Newly Diagnosed (&lt; 1 Year)">Newly Diagnosed (< 1 Year)</option>
-                                    <option value="1 - 5 Years">1 - 5 Years</option>
-                                    <option value="&gt; 5 Years">> 5 Years</option>
-                                </select>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Year of DM Diagnosis (YYYY)" "Tahun Diagnosis DM (YYYY)" %}</label>
+                                <input type="number" id="fms_dm_diag_year" name="dm_diagnosis_year" min="1900" max="2100" step="1" inputmode="numeric" placeholder="e.g. 2018" oninput="calculateFmsDMYear()" onchange="calculateFmsDMYear()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
                             </div>
+                            <div>
+                                <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Age at Diagnosis (Approx.)" "Umur Semasa Diagnosis (Anggaran)" %}</label>
+                                <input type="text" id="fms_dm_diag_age" name="dm_diagnosis_age" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                            </div>
+                        </div>
+                        <div class="grid-2" style="margin-bottom: 15px;">
+                            <div>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Duration of Illness" "Tempoh Penyakit" %}</label>
+                                <select id="fms_dm_duration" name="duration_illness" onchange="markFmsDMYearManual()" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
+                                    <option value="">{% t "Select duration (auto-suggested when year is known)" "Pilih tempoh (dicadangkan automatik jika tahun diketahui)" %}</option>
+                                    <option value="Newly Diagnosed (<1 Year)">{% t "Newly Diagnosed (<1 Year)" "Baru Didiagnosis (<1 Tahun)" %}</option>
+                                    <option value="1–5 Years">{% t "1–5 Years" "1–5 Tahun" %}</option>
+                                    <option value="More than 5–10 Years">{% t "More than 5–10 Years" "Lebih 5–10 Tahun" %}</option>
+                                    <option value="More than 10 Years">{% t "More than 10 Years" "Lebih 10 Tahun" %}</option>
+                                </select>
+                                <p id="fms_dm_duration_note" class="fms-helper-note" role="note" hidden></p>
+                            </div>
+                        </div>
+
+                        <!-- SECTION 4 : CORE LABORATORY PROFILE -->
+                        <div style="border-left: 3px solid #6d3ec4; padding-left: 8px; margin-top: 30px; margin-bottom: 15px;">
+                            <h4 style="color: #150a35; margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
+                                {% t "SECTION 4 : CORE LABORATORY PROFILE" "SEKSYEN 4 : PROFIL MAKMAL TERAS" %}
+                            </h4>
                         </div>
 
                         <div class="grid-2" style="margin-bottom: 15px;">
                             <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Date of 1st DM Diagnosis</label>
-                                <input type="date" id="fms_dm_diag_date" name="dm_diagnosis_date" onchange="calculateFmsDMAge()" style="background:white; border-color:#d8c7f4;">
-                            </div>
-                            <div>
-                                <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">Age at Diagnosis</label>
-                                <input type="text" id="fms_dm_diag_age" name="dm_diagnosis_age" readonly style="background:#faf8ff; border-color:#d8c7f4; font-weight:800; color:#150a35;">
-                            </div>
-                        </div>
-
-                        <label style="margin-top: 20px;">Lifestyle Risk Factors, Comorbidities &amp; Clinical Exclusions</label>
-                        <div class="checkbox-container grid-3" style="border-left: 4px solid #f59e0b; background:#fffbeb; border-color:#fef3c7;">
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="None"> None</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Active Smoker"> Active Smoker</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Obesity (BMI > 27.5)"> Obesity (BMI > 27.5)</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Ischaemic Heart Disease"> Ischaemic Heart Disease</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Chronic Kidney Disease (CKD)"> Chronic Kidney Disease (CKD)</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Diabetic Retinopathy"> Diabetic Retinopathy</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Severe Mental Illness"> Severe Mental Illness (Excl.)</label>
-                            <label style="margin:0; font-weight:normal;"><input type="checkbox" name="comorbidities" value="Palliative Care"> Palliative Care (Excl.)</label>
-                        </div>
-
-                        <!-- SECTION 3 : VITAL SIGNS & RENAL PROFILE -->
-                        <div style="border-left: 3px solid #6d3ec4; padding-left: 8px; margin-top: 30px; margin-bottom: 15px;">
-                            <h4 style="color: #150a35; margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-                                SECTION 3 : VITAL SIGNS & CORE LABORATORY PROFILE
-                            </h4>
-                        </div>
-
-                        <div class="grid-3" style="margin-bottom: 15px;">
-                            <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Blood Pressure (mmHg) <span style="color:red;">*</span></label>
-                                <input type="text" id="fms_bp_input" name="bp" inputmode="numeric" autocomplete="off" placeholder="e.g. 135/85" oninput="autoEvaluateFmsTarget()" style="background:white; border-color:#d8c7f4; font-weight:700;" required>
-                            </div>
-                            <div>
-                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">HbA1c (%)</label>
+                                <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">HbA1c (%) <span id="fms_hba1c_required_marker" style="color:red; display:none;">*</span></label>
                                 <input type="number" id="fms_hba1c_input" name="hba1c_percent" min="0" step="0.1" placeholder="e.g. 7.2" oninput="autoEvaluateFmsTarget()" style="background:white; border-color:#d8c7f4; font-weight:700;">
                             </div>
                             <div>
@@ -380,51 +594,140 @@
                             </div>
                         </div>
 
-                        <!-- Renal Function Profile & Auto-CKD Staging -->
+                        <!-- Renal Function Profile & Auto-eGFR Category -->
                         <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; padding: 14px 18px; border-radius: 12px; margin-bottom: 25px;">
                             <div style="font-size: 11px; font-weight: 800; color: #6d3ec4; text-transform: uppercase; margin-bottom: 10px;">
-                                🧪 Renal Profile & CKD Staging (Auto-Calculator)
+                                {% t "Renal Profile & CKD Staging" "Profil Renal & Peringkat CKD" %}
                             </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr 1fr; gap: 12px; align-items: flex-end;">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; align-items: flex-end;">
                                 <div>
                                     <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Serum Creatinine (µmol/L)</label>
                                     <input type="number" name="serum_creatinine" min="10" max="1500" step="1" placeholder="e.g. 88" style="background:white; border-color:#d8c7f4; width:100%;">
                                 </div>
                                 <div>
                                     <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">eGFR (mL/min/1.73m²)</label>
-                                    <input type="number" id="fms_egfr" name="egfr" min="1" max="200" step="0.1" placeholder="e.g. 72" oninput="calculateFmsCKD()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:700;">
+                                    <input type="number" id="fms_egfr" name="egfr" min="1" max="200" step="0.1" placeholder="e.g. 72" oninput="calculateFmsCKD()" onchange="calculateFmsCKD()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:700;">
                                 </div>
                                 <div>
-                                    <label style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">CKD Stage</label>
-                                    <div style="display: flex; align-items: center; gap: 6px;">
-                                        <input type="text" id="fms_ckd_display" name="ckd_stage" readonly style="background:white; border: 1.5px solid #d8c7f4; color:#150a35; font-weight:900; width:55%; padding: 10px; cursor: not-allowed;">
-                                        <span id="fms_ckd_badge" style="font-size: 10.5px; font-weight: 800; padding: 7px 8px; border-radius: 8px; display: none; white-space: nowrap;"></span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">Urine Microalbumin</label>
-                                    <select name="urine_microalbumin" style="background:white; border-color:#d8c7f4; font-weight:600; width:100%;">
-                                        <option value="Negative" selected>Negative (< 30 mg/g)</option>
-                                        <option value="Microalbuminuria">Microalbuminuria (30-300 mg/g)</option>
-                                        <option value="Macroalbuminuria">Macroalbuminuria (> 300 mg/g)</option>
-                                    </select>
+                                    <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "eGFR Category (Auto)" "Kategori eGFR (Auto)" %}</label>
+                                    <input type="text" id="fms_ckd_display" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                    <input type="hidden" id="fms_ckd_stage" name="ckd_stage" value="">
                                 </div>
                             </div>
+                            <p class="fms-helper-note">{% t "An isolated eGFR result does not automatically establish a CKD diagnosis." "Keputusan eGFR secara berasingan tidak menetapkan diagnosis CKD secara automatik." %}</p>
+                        </div>
+                        <!-- Urine Albumin & Protein Assessment -->
+                        <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; padding: 14px 18px; border-radius: 12px; margin-bottom: 25px;">
+                            <div style="font-size: 11px; font-weight: 800; color: #6d3ec4; text-transform: uppercase; margin-bottom: 10px;">
+                                {% t "Urine Albumin & Protein Assessment" "Penilaian Albumin & Protein Air Kencing" %}
+                            </div>
+                            <div class="checkbox-container grid-2" style="border-left: 4px solid #6d3ec4; background:#ffffff; border-color:#e7dff2;">
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_urine_uacr" name="urine_investigations" value="UACR"> {% t "UACR — Urine Albumin-to-Creatinine Ratio" "UACR — Nisbah Albumin kepada Kreatinin Air Kencing" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_urine_upcr" name="urine_investigations" value="UPCR"> {% t "UPCR — Urine Protein-to-Creatinine Ratio" "UPCR — Nisbah Protein kepada Kreatinin Air Kencing" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_urine_dipstick_check" name="urine_investigations" value="Urine Dipstick (Protein)"> {% t "Urine Dipstick (Protein)" "Dipstik Air Kencing (Protein)" %}</label>
+                                <label style="margin:0; font-weight:normal;"><input type="checkbox" id="fms_urine_not_done" name="urine_investigations" value="Not Done" checked> {% t "Not Done" "Tidak Dilakukan" %}</label>
+                            </div>
+                            <div id="fms_uacr_details" class="fms-comorbid-sub" hidden>
+                                <div style="font-size:11.5px; font-weight:800; color:#6d3ec4; text-transform:uppercase; margin-bottom:8px;">{% t "UACR — Urine Albumin-to-Creatinine Ratio" "UACR — Nisbah Albumin kepada Kreatinin Air Kencing" %}</div>
+                                <div class="grid-3" style="gap:10px; align-items:end;">
+                                    <div>
+                                        <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "UACR Result" "Keputusan UACR" %}</label>
+                                        <input type="number" id="fms_uacr_value" name="uacr_value" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="e.g. 12" oninput="calculateFmsUacr()" onchange="calculateFmsUacr()" disabled style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                    </div>
+                                    <div>
+                                        <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Unit" "Unit" %}</label>
+                                        <select id="fms_uacr_unit" name="uacr_unit" onchange="calculateFmsUacr()" disabled style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            <option value="mg/mmol">mg/mmol</option>
+                                            <option value="mg/g">mg/g</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "UACR Classification" "Klasifikasi UACR" %}</label>
+                                        <input type="text" id="fms_uacr_class" name="uacr_classification" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="fms_upcr_details" class="fms-comorbid-sub" hidden>
+                                <div style="font-size:11.5px; font-weight:800; color:#6d3ec4; text-transform:uppercase; margin-bottom:8px;">{% t "UPCR — Urine Protein-to-Creatinine Ratio" "UPCR — Nisbah Protein kepada Kreatinin Air Kencing" %}</div>
+                                <div class="grid-3" style="gap:10px; align-items:end;">
+                                    <div>
+                                        <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "UPCR Result" "Keputusan UPCR" %}</label>
+                                        <input type="number" id="fms_upcr_value" name="upcr_value" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="e.g. 20" oninput="calculateFmsUpcr()" onchange="calculateFmsUpcr()" disabled style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                    </div>
+                                    <div>
+                                        <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Unit" "Unit" %}</label>
+                                        <select id="fms_upcr_unit" name="upcr_unit" onchange="calculateFmsUpcr()" disabled style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            <option value="mg/mmol">mg/mmol</option>
+                                            <option value="mg/g">mg/g</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "UPCR Classification" "Klasifikasi UPCR" %}</label>
+                                        <input type="text" id="fms_upcr_class" name="upcr_classification" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="fms_dipstick_details" class="fms-comorbid-sub" hidden>
+                                <label style="margin-top:0; color:#150a35; font-size:11.5px; font-weight:700;">{% t "Urine Dipstick (Protein) Result" "Keputusan Dipstik Air Kencing (Protein)" %}</label>
+                                <select id="fms_dipstick_result" name="urine_dipstick_protein" disabled style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                    <option value="">{% t "Select result..." "Pilih keputusan..." %}</option>
+                                    <option value="Negative">{% t "Negative" "Negatif" %}</option>
+                                    <option value="Trace">{% t "Trace" "Kesan" %}</option>
+                                    <option value="1+">1+</option>
+                                    <option value="2+">2+</option>
+                                    <option value="3+">3+</option>
+                                    <option value="4+">4+</option>
+                                </select>
+                            </div>
+                            <p class="fms-helper-note">{% t "More than one investigation may be recorded when available. Unperformed investigations are not defaulted to Negative." "Lebih daripada satu siasatan boleh direkodkan jika tersedia. Siasatan yang tidak dilakukan tidak ditetapkan kepada Negatif secara lalai." %}</p>
+                        </div>
+                        <!-- Liver Profile & Fibrosis Assessment -->
+                        <div style="background: #faf8ff; border: 1.5px dashed #d8c7f4; padding: 14px 18px; border-radius: 12px; margin-bottom: 25px;">
+                            <div style="font-size: 11px; font-weight: 800; color: #6d3ec4; text-transform: uppercase; margin-bottom: 10px;">
+                                {% t "Liver Profile & Fibrosis Assessment" "Profil Hati & Penilaian Fibrosis" %}
+                            </div>
+                            <div class="grid-4" style="gap:12px; align-items:end;">
+                                <div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "ALT (U/L)" "ALT (U/L)" %}</label>
+                                    <input type="number" id="fms_alt" name="alt_u_l" min="1" max="5000" step="any" inputmode="decimal" placeholder="e.g. 30" oninput="calculateFmsFib4()" onchange="calculateFmsFib4()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                </div>
+                                <div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "AST (U/L)" "AST (U/L)" %}</label>
+                                    <input type="number" id="fms_ast" name="ast_u_l" min="1" max="5000" step="any" inputmode="decimal" placeholder="e.g. 28" oninput="calculateFmsFib4()" onchange="calculateFmsFib4()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                </div>
+                                <div>
+                                    <label style="margin-top:0; color:#150a35; font-size:12px; font-weight:700;">{% t "Platelet Count (×10⁹/L)" "Kiraan Platelet (×10⁹/L)" %}</label>
+                                    <input type="number" id="fms_platelets" name="platelet_count" min="1" max="1500" step="any" inputmode="decimal" placeholder="e.g. 250" oninput="calculateFmsFib4()" onchange="calculateFmsFib4()" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                </div>
+                                <div>
+                                    <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Calculated FIB-4" "FIB-4 Dikira" %}</label>
+                                    <input type="text" id="fms_fib4" name="fib4_value" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                </div>
+                            </div>
+                            <div style="margin-top:12px;">
+                                <label class="fms-derived-label" style="margin-top:0; color:#6d3ec4; font-size:12px; font-weight:800;">{% t "Fibrosis Risk Classification" "Klasifikasi Risiko Fibrosis" %}</label>
+                                <input type="text" id="fms_fib4_class" name="fibrosis_risk_classification" value="" disabled tabindex="-1" aria-disabled="true" class="fms-derived-input">
+                                <p id="fms_fib4_age_note" class="fms-helper-note" role="note" hidden>{% t "FIB-4 risk classification is not routinely validated for patients below 35 years." "Klasifikasi risiko FIB-4 tidak disahkan secara rutin untuk pesakit bawah 35 tahun." %}</p>
+                            </div>
+                            <p class="fms-helper-note">{% t "FIB-4 = (Age × AST) / (Platelet Count × √ALT). FIB-4 estimates advanced fibrosis risk and is not a definitive fibrosis staging test." "FIB-4 = (Umur × AST) / (Kiraan Platelet × √ALT). FIB-4 menganggar risiko fibrosis lanjut dan bukan ujian pentahapan fibrosis yang muktamad." %}</p>
                         </div>
 
-                        <!-- SECTION 4 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE -->
+                        <!-- SECTION 5 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE -->
                         <div style="border-left: 3px solid #6d3ec4; padding-left: 8px; margin-top: 30px; margin-bottom: 15px;">
                             <h4 style="color: #150a35; margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-                                SECTION 4 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE (NDR)
+                                {% t "SECTION 5 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE (NDR)" "SEKSYEN 5 : SARINGAN KOMPLIKASI TAHUNAN & KEROSAKAN ORGAN (NDR)" %}
                             </h4>
                         </div>
+                        <p role="note" class="fms-section5-reminder">
+                            {% t "If an assessment has not been performed in the past 12 months, review and repeat the relevant assessment as clinically indicated." "Jika sesuatu pemeriksaan belum dilakukan dalam tempoh 12 bulan yang lalu, sila semak dan ulangi pemeriksaan berkaitan mengikut keperluan klinikal." %}
+                        </p>
 
-                        <!-- Eye & Foot Screening -->
-                        <div class="grid-2" style="margin-bottom: 15px;">
-                            <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 15px;">
-                                <div style="font-size: 12px; font-weight: 800; color: #6d3ec4; margin-bottom: 10px;">👁️ Eye Assessment (Fundus & Vision)</div>
-                                <div class="grid-2">
-                                    <div>
+                        <div class="fms-section5-grid">
+                            <!-- Card A: Eye Assessment -->
+                            <div class="fms-section5-card">
+                                <div class="fms-section5-card-heading">{% t "Eye Assessment (Fundus & Vision)" "Penilaian Mata (Fundus & Penglihatan)" %}</div>
+                                <div class="fms-section5-pair-grid">
+                                    <div class="fms-section5-field">
                                         <label style="margin-top:0; font-size:11.5px; font-weight:700;">Funduscopy Result</label>
                                         <select name="fundus_result" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
                                             <option value="Normal" selected>Normal</option>
@@ -434,101 +737,81 @@
                                             <option value="Cataract / Other">Cataract / Other</option>
                                         </select>
                                     </div>
-                                    <div>
+                                    <div class="fms-section5-field">
                                         <label style="margin-top:0; font-size:11.5px; font-weight:700;">Date of Funduscopy</label>
                                         <input type="date" name="fundus_date" style="background:white; border-color:#d8c7f4; width:100%;">
                                     </div>
                                 </div>
-                                <div style="margin-top: 10px;">
+                                <div class="fms-section5-field" style="margin-top: 10px;">
                                     <label style="margin-top:0; font-size:11.5px; font-weight:700;">Visual Acuity</label>
                                     <input type="text" name="visual_acuity" placeholder="e.g. 6/6 (Right), 6/9 (Left)" style="background:white; border-color:#d8c7f4; width:100%;">
                                 </div>
                             </div>
 
-                            <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 15px;">
-                                <div style="font-size: 12px; font-weight: 800; color: #6d3ec4; margin-bottom: 10px;">🦶 Diabetic Foot Examination</div>
-                                <div class="grid-2">
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Foot Risk Stratification</label>
-                                        <select name="foot_exam_risk" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
-                                            <option value="Normal / Low Risk" selected>Normal / Low Risk</option>
-                                            <option value="Moderate Risk">Moderate Risk (Neuropathy/Deformity)</option>
-                                            <option value="High Risk">High Risk (Active Ulcer / Prior Amputation)</option>
+                            <!-- Card B: Cardiovascular & Chest Imaging -->
+                            <div class="fms-section5-card">
+                                <div class="fms-section5-card-heading">{% t "Cardiovascular & Chest Imaging" "Kardiovaskular & Pengimejan Dada" %}</div>
+                                <div class="fms-section5-pair-grid" style="margin-bottom: 10px;">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "ECG Findings" "Penemuan ECG" %}</label>
+                                        <select id="fms_ecg_result" name="ecg_result" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            <option value="" selected>{% t "Select finding" "Pilih keputusan" %}</option>
+                                            <option value="Normal">{% t "Normal" "Normal" %}</option>
+                                            <option value="Abnormal">{% t "Abnormal" "Tidak Normal" %}</option>
                                         </select>
                                     </div>
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Date of Foot Exam</label>
-                                        <input type="date" name="foot_exam_date" style="background:white; border-color:#d8c7f4; width:100%;">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "Date of ECG" "Tarikh ECG" %}</label>
+                                        <input type="date" id="fms_ecg_date" name="ecg_date" style="background:white; border-color:#d8c7f4; width:100%;">
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Cardiovascular, Imaging & Multidisciplinary Referrals -->
-                        <div class="grid-2" style="margin-bottom: 20px;">
-                            <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 15px;">
-                                <div style="font-size: 12px; font-weight: 800; color: #6d3ec4; margin-bottom: 10px;">🫀 Cardiovascular & Chest Imaging</div>
-                                <div class="grid-2" style="margin-bottom: 10px;">
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">ECG Findings</label>
-                                        <select name="ecg_result" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
-                                            <option value="Normal" selected>Normal</option>
-                                            <option value="LVH / Ischaemia">LVH / Ischaemia</option>
-                                            <option value="Old Myocardial Infarction">Old Infarction</option>
-                                            <option value="Arrhythmia">Arrhythmia</option>
+                                <div class="fms-section5-pair-grid">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "CXR Findings" "Penemuan CXR" %}</label>
+                                        <select id="fms_cxr_result" name="cxr_result" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            <option value="" selected>{% t "Select finding" "Pilih keputusan" %}</option>
+                                            <option value="Normal">{% t "Normal" "Normal" %}</option>
+                                            <option value="Abnormal">{% t "Abnormal" "Tidak Normal" %}</option>
                                         </select>
                                     </div>
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Date of ECG</label>
-                                        <input type="date" name="ecg_date" style="background:white; border-color:#d8c7f4; width:100%;">
-                                    </div>
-                                </div>
-                                <div class="grid-2">
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">CXR Findings</label>
-                                        <select name="cxr_result" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
-                                            <option value="Normal" selected>Normal</option>
-                                            <option value="Cardiomegaly">Cardiomegaly</option>
-                                            <option value="Pulmonary Congestion">Pulmonary Congestion</option>
-                                            <option value="Infection / Consolidation">Infection / Others</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Date of CXR</label>
-                                        <input type="date" name="cxr_date" style="background:white; border-color:#d8c7f4; width:100%;">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "Date of CXR" "Tarikh CXR" %}</label>
+                                        <input type="date" id="fms_cxr_date" name="cxr_date" style="background:white; border-color:#d8c7f4; width:100%;">
                                     </div>
                                 </div>
                             </div>
 
-                            <div style="background: white; border: 1px solid #e7dff2; border-radius: 12px; padding: 15px;">
-                                <div style="font-size: 12px; font-weight: 800; color: #6d3ec4; margin-bottom: 10px;">🩺 Specialty Screenings & Dietitian</div>
-                                <div class="grid-2" style="margin-bottom: 10px;">
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Fatty Liver (Ultrasound)</label>
-                                        <select name="fatty_liver" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
-                                            <option value="No / Not Done" selected>No / Not Done</option>
-                                            <option value="Grade 1 (Mild)">Grade 1 (Mild)</option>
-                                            <option value="Grade 2 (Moderate)">Grade 2 (Moderate)</option>
-                                            <option value="Grade 3 (Severe)">Grade 3 (Severe)</option>
+                            <!-- Card C: Specialty Screenings -->
+                            <div class="fms-section5-card fms-section5-specialty">
+                                <div class="fms-section5-card-heading">{% t "Specialty Screenings" "Saringan Kepakaran" %}</div>
+                                <div class="fms-section5-specialty-grid">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "Foot Risk Stratification" "Stratifikasi Risiko Kaki" %}</label>
+                                        <select id="fms_foot_exam_risk" name="foot_exam_risk" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            <option value="Not Assessed" selected>{% t "Not Assessed" "Belum Dinilai" %}</option>
+                                            <option value="Low Risk">{% t "Low Risk" "Risiko Rendah" %}</option>
+                                            <option value="Moderate Risk">{% t "Moderate Risk" "Risiko Sederhana" %}</option>
+                                            <option value="High Risk">{% t "High Risk" "Risiko Tinggi" %}</option>
+                                            <option value="Active Foot Problem">{% t "Active Foot Problem" "Masalah Kaki Aktif" %}</option>
                                         </select>
                                     </div>
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Date of Ultrasound</label>
-                                        <input type="date" name="fatty_liver_date" style="background:white; border-color:#d8c7f4; width:100%;">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "Date of Foot Exam" "Tarikh Pemeriksaan Kaki" %}</label>
+                                        <input type="date" id="fms_foot_exam_date" name="foot_exam_date" style="background:white; border-color:#d8c7f4; width:100%;">
                                     </div>
-                                </div>
-                                <div class="grid-2">
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Erectile Dysfunction (ED)</label>
-                                        <select name="ed_screening" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
-                                            <option value="N/A / Female" selected>N/A / Female</option>
-                                            <option value="Optimal">Optimal</option>
-                                            <option value="Non-optimal">Non-optimal</option>
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "Erectile Dysfunction (ED)" "Disfungsi Erektil (ED)" %}</label>
+                                        <select id="fms_ed_screening" name="ed_screening" style="background:white; border-color:#d8c7f4; width:100%; font-weight:600;">
+                                            <option value="Not Assessed" selected>{% t "Not Assessed" "Belum Dinilai" %}</option>
+                                            <option value="No">{% t "No" "Tidak" %}</option>
+                                            <option value="Yes">{% t "Yes" "Ya" %}</option>
+                                            <option value="Not Applicable">{% t "Not Applicable" "Tidak Berkenaan" %}</option>
                                         </select>
+                                        <input type="hidden" id="fms_ed_screening_hidden" disabled>
                                     </div>
-                                    <div>
-                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">Dietitian Referral Date</label>
-                                        <input type="date" name="dietitian_referral_date" style="background:white; border-color:#d8c7f4; width:100%;">
+                                    <div class="fms-section5-field">
+                                        <label style="margin-top:0; font-size:11.5px; font-weight:700;">{% t "Dietitian Referral Date" "Tarikh Rujukan Dietitian" %}</label>
+                                        <input type="date" id="fms_dietitian_referral_date" name="dietitian_referral_date" style="background:white; border-color:#d8c7f4; width:100%;">
                                     </div>
                                 </div>
                             </div>
@@ -537,15 +820,15 @@
                         <!-- NOTIS LAWATAN PERTAMA (1ST VISIT / BASELINE — TIADA PENALTI CUSUM) -->
                         <div id="fmsBaselineNoticeBox" style="background: #f3edff; border: 1.5px solid #d8c7f4; border-left: 5px solid #6d3ec4; padding: 14px 18px; border-radius: 10px; margin-top: 22px; font-size: 12.5px; color: #150a35; line-height: 1.5;">
                             <div style="font-weight: 900; color: #6d3ec4; margin-bottom: 3px;">
-                                📌 Lawatan Pertama (1st Visit — Baseline Penanda Aras Awal)
+                                {% t "Patient matching" "Padanan pesakit" %}
                             </div>
-                            Rekod ini didaftarkan sebagai profil asas pesakit baharu. Penilaian sasaran <b>CUSUM</b> serta pengiraan markah objektif hanya akan diaktifkan pada <b>lawatan susulan (2nd Visit onwards)</b> di bawah jagaan anda.
+                            {% t "The first HbA1c reading is the baseline. For follow-up, select the patient in My Patients." "Bacaan HbA1c pertama menjadi garis dasar. Untuk susulan, pilih pesakit dalam My Patients." %}
                         </div>
 
                         <!-- OUTCOME (CUSUM EVALUATION — AKTIF PADA 2ND+ VISIT / FOLLOW-UP SAHAJA) -->
                         <div id="fmsCusumOutcomeSection" style="display: none; margin-top: 22px;">
                             <div style="background: #e7dff2; color: #150a35; padding: 10px 15px; border-radius: 8px; font-size: 13px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                                <span>Outcome (CUSUM Evaluation — Follow-Up Visit)</span>
+                                <span>{% t "Follow-up visit target" "Sasaran lawatan susulan" %}</span>
                                 <span id="fmsPreviousVisitHint" style="font-size: 11px; color: #6d3ec4; font-weight: 800;"></span>
                             </div>
                             <div style="background: white; border: 1.5px solid #d8c7f4; padding: 15px; border-radius: 0 0 10px 10px; margin-top: -2px;">
@@ -558,10 +841,14 @@
                                     <label style="margin:0; font-weight:normal; color:#6d3ec4; cursor: pointer;"><b><input type="radio" id="fms_target_no" name="target" value="No"> No, Target Not Achieved</b></label>
                                 </div>
                             </div>
+                            <div style="background: #faf8ff; border: 1px solid #e7dff2; border-left: 4px solid #6d3ec4; border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 12px; color: #150a35; line-height: 1.5;">
+                                {% t "After this follow-up is saved, add the structured clinical justification against the assessment cycle in My Patients. The actual HbA1c outcome, Clinical Score, PRI and CUSUM remain unchanged." "Selepas susulan ini disimpan, tambah justifikasi klinikal berstruktur bagi kitaran penilaian dalam My Patients. Outcome HbA1c sebenar, Skor Klinikal, PRI dan CUSUM kekal tidak berubah." %}
+                                <a href="?section=Clinical&subview=patients" style="color: #6d3ec4; font-weight: 800; text-decoration: none;">{% t "Open My Patients" "Buka My Patients" %} ➔</a>
+                            </div>
                         </div>
 
                         <div style="display: flex; gap: 15px; margin-top: 25px;">
-                            <button type="button" class="submit-btn" style="background-color: #8554d4; margin-top: 0; width: 30%;">Save Draft</button>
+                            <button type="button" class="submit-btn" style="background-color: #8554d4; margin-top: 0; width: 30%;" disabled>{% t "Draft unavailable" "Draf tidak tersedia" %}</button>
                             <button type="submit" class="submit-btn" style="background-color: #6d3ec4; margin-top: 0; flex-grow: 1;">Save FMS Clinical Record</button>
                         </div>
                     </form>
@@ -572,7 +859,7 @@
                 <div id="clinDeliveryHistoryPane" style="display: none;">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
                         <div style="font-size: 13px; font-weight: 800; color: #150a35;">
-                            Submitted Clinical &amp; Procedural Records ({{ procedure_log_count|default:0 }} Total)
+                            Submitted Clinical &amp; Procedural Records ({{ procedure_log_count|default:0 }} Total{% if procedure_log_count > 30 %}, {% t "latest 30 shown" "30 terkini dipaparkan" %}{% endif %})
                         </div>
                         <button type="button" onclick="toggleWorkspaceMode('clinDelivery', 'patients')" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; background: #f3edff; border: 1px solid #d8c7f4; padding: 6px 12px; border-radius: 8px; cursor: pointer;">
                             👥 Lihat Kohort My Patients (Trend HbA1c) ➔
@@ -587,7 +874,7 @@
                                     <th>Patient Ref / Domain</th>
                                     <th>Diagnosis / Procedure</th>
                                     <th>Clinical Parameters</th>
-                                    <th>Self-Score</th>
+                                    <th>{% if staff_dept == "FMS" %}{% t "Visit score" "Skor lawatan" %}{% else %}Self-Score{% endif %}</th>
                                     <th>HOD Verification</th>
                                 </tr>
                             </thead>
@@ -606,11 +893,11 @@
                                         {% endif %}
                                     </td>
                                     <td style="font-size: 11.5px; color: #150a35;">
-                                        {% if proc.hba1c_percent %}<b>HbA1c:</b> {{ proc.hba1c_percent }}% &bull; {% endif %}
+                                        {% if proc.hba1c_percent != None %}<b>HbA1c:</b> {{ proc.hba1c_percent }}% &bull; {% endif %}
                                         {% if proc.systolic_bp and proc.diastolic_bp %}<b>BP:</b> {{ proc.systolic_bp }}/{{ proc.diastolic_bp }} &bull; {% endif %}
                                         {% if proc.ckd_stage %}<b>CKD:</b> {{ proc.ckd_stage }}{% endif %}
                                         {% if proc.lvef_percent %}<b>LVEF:</b> {{ proc.lvef_percent }}%{% endif %}
-                                        {% if not proc.hba1c_percent and not proc.systolic_bp and not proc.ckd_stage and not proc.lvef_percent %}
+                                        {% if proc.hba1c_percent == None and not proc.systolic_bp and not proc.ckd_stage and not proc.lvef_percent %}
                                             <span style="color: #94a3b8;">Standard Encounter</span>
                                         {% endif %}
                                     </td>
@@ -1306,18 +1593,50 @@
 <!-- ======================================================== -->
 <script>
     // 1. Ekstrak Tanggal Lahir (DOB) & Jenis Kelamin otomatis dari NRIC
+    function isValidFmsNricDate(year, month, day) {
+        if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+        var dob = new Date(year, month - 1, day);
+        if (dob.getFullYear() !== year || dob.getMonth() !== month - 1 || dob.getDate() !== day) {
+            return false;
+        }
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return dob <= today;
+    }
+
+    function clearFmsAutoAge() {
+        var ageEl = document.getElementById('fms_age');
+        var groupEl = document.getElementById('fms_age_group');
+        if (ageEl) ageEl.value = '';
+        if (groupEl) groupEl.value = '';
+        clearFmsDMCalculated();
+        calculateFmsBMI();
+        calculateFmsFib4();
+    }
+
     function parseFmsNRIC() {
-        var raw = document.getElementById('fms_nric').value.replace(/[^0-9]/g, '');
+        var nricEl = document.getElementById('fms_nric');
+        if (!nricEl) return;
+        var raw = nricEl.value.replace(/[^0-9]/g, '');
+        if (nricEl.dataset.lastNric !== raw) {
+            nricEl.dataset.lastNric = raw;
+            resetFmsEdScreening();
+        }
         if (raw.length >= 6) {
             var yy = parseInt(raw.substring(0, 2), 10);
-            var mm = raw.substring(2, 4);
-            var dd = raw.substring(4, 6);
-            var currentYearTwoDigit = 26; // Tahun 2026
+            var mmText = raw.substring(2, 4);
+            var ddText = raw.substring(4, 6);
+            var mm = parseInt(mmText, 10);
+            var dd = parseInt(ddText, 10);
+            var currentYearTwoDigit = new Date().getFullYear() % 100;
             var year = (yy > currentYearTwoDigit) ? (1900 + yy) : (2000 + yy);
-            if (parseInt(mm, 10) >= 1 && parseInt(mm, 10) <= 12 && parseInt(dd, 10) >= 1 && parseInt(dd, 10) <= 31) {
-                var dob = year + '-' + mm + '-' + dd;
+            if (isValidFmsNricDate(year, mm, dd)) {
+                var dob = year + '-' + mmText + '-' + ddText;
                 document.getElementById('fms_dob').value = dob;
                 calculateFmsAge();
+            } else {
+                document.getElementById('fms_dob').value = '';
+                clearFmsAutoAge();
             }
         }
         if (raw.length === 12) {
@@ -1330,17 +1649,49 @@
                 if (genderFemale) genderFemale.checked = true;
             }
         }
+        syncFmsEdScreening();
     }
 
     // 2. Hitung Usia & Rentang Usia Otomatis
     function calculateFmsAge() {
         var dobVal = document.getElementById('fms_dob').value;
-        if (!dobVal) return;
-        var dob = new Date(dobVal);
-        var today = new Date();
-        var age = today.getFullYear() - dob.getFullYear();
-        var m = today.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+        if (!dobVal) {
+            clearFmsAutoAge();
+            return;
+        }
+        var parts = dobVal.split('-');
+        if (parts.length !== 3) {
+            clearFmsAutoAge();
+            return;
+        }
+        var year = parseInt(parts[0], 10);
+        var month = parseInt(parts[1], 10);
+        var day = parseInt(parts[2], 10);
+        var dob = new Date(year, month - 1, day);
+        if (isNaN(dob.getTime()) || dob.getFullYear() !== year
+                || dob.getMonth() !== month - 1 || dob.getDate() !== day) {
+            clearFmsAutoAge();
+            return;
+        }
+        var refDate = new Date();
+        var encounterVal = document.getElementById('fms_procedure_date')
+            ? document.getElementById('fms_procedure_date').value : '';
+        if (encounterVal) {
+            var encParts = String(encounterVal).split('-');
+            if (encParts.length === 3) {
+                var ey = parseInt(encParts[0], 10);
+                var em = parseInt(encParts[1], 10);
+                var ed = parseInt(encParts[2], 10);
+                var encDate = new Date(ey, em - 1, ed);
+                if (!isNaN(encDate.getTime()) && encDate.getFullYear() === ey
+                        && encDate.getMonth() === em - 1 && encDate.getDate() === ed) {
+                    refDate = encDate;
+                }
+            }
+        }
+        var age = refDate.getFullYear() - dob.getFullYear();
+        var m = refDate.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && refDate.getDate() < dob.getDate())) {
             age--;
         }
         if (age >= 0 && age < 130) {
@@ -1352,133 +1703,597 @@
             else if (age <= 79) group = '60 - 79 Years';
             else group = '≥ 80 Years';
             document.getElementById('fms_age_group').value = group;
-            calculateFmsDMAge();
+            calculateFmsDMYear();
+            calculateFmsBMI();
+            calculateFmsFib4();
+        } else {
+            clearFmsAutoAge();
         }
     }
 
-    // 3. Hitung Usia saat Pertama Terdiagnosis DM
-    function calculateFmsDMAge() {
-        var dobVal = document.getElementById('fms_dob').value;
-        var diagVal = document.getElementById('fms_dm_diag_date').value;
-        if (!dobVal || !diagVal) return;
-        var dob = new Date(dobVal);
-        var diag = new Date(diagVal);
-        var ageAtDiag = diag.getFullYear() - dob.getFullYear();
-        var m = diag.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && diag.getDate() < dob.getDate())) {
-            ageAtDiag--;
+    // 3. Tahun Diagnosis DM -> umur semasa diagnosis, tempoh penyakit & jenis diabetes (auto)
+    var FMS_DM_TYPE_T2DM = 'Type 2 Diabetes Mellitus (T2DM)';
+    var FMS_NOT_SPECIFIED_LABEL = '{% t "Not specified" "Tidak dinyatakan" %}';
+    var FMS_DURATION_VALUES = {
+        newly: 'Newly Diagnosed (<1 Year)',
+        oneToFive: '1–5 Years',
+        overFiveToTen: 'More than 5–10 Years',
+        overTen: 'More than 10 Years'
+    };
+    var FMS_ESTIMATED_DURATION_LABEL = '{% t "Estimated duration (diagnosis year to encounter year)" "Anggaran tempoh (tahun diagnosis hingga tahun encounter)" %}';
+    var FMS_YEARS_UNIT = '{% t "Years" "Tahun" %}';
+
+    function syncFmsDmType() {
+        var procedureEl = document.getElementById('fms_procedure_name');
+        var hiddenEl = document.getElementById('fms_dm_type');
+        var displayEl = document.getElementById('fms_dm_type_display');
+        if (!procedureEl || !hiddenEl || !displayEl) return;
+        var value = procedureEl.value.toLowerCase();
+        var isT2dm = value.indexOf('type 2') > -1 || value.indexOf('t2dm') > -1;
+        hiddenEl.value = isT2dm ? FMS_DM_TYPE_T2DM : '';
+        displayEl.value = isT2dm ? FMS_DM_TYPE_T2DM : FMS_NOT_SPECIFIED_LABEL;
+    }
+
+    function readFmsDateYear(inputId) {
+        var el = document.getElementById(inputId);
+        if (!el || !el.value) return null;
+        var parts = String(el.value).split('-');
+        if (parts.length !== 3 || !/^\d{4}$/.test(parts[0])) return null;
+        var year = parseInt(parts[0], 10);
+        var month = parseInt(parts[1], 10);
+        var day = parseInt(parts[2], 10);
+        var dt = new Date(year, month - 1, day);
+        if (isNaN(dt.getTime()) || dt.getFullYear() !== year
+                || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
+            return null;
         }
-        if (ageAtDiag >= 0) {
-            document.getElementById('fms_dm_diag_age').value = ageAtDiag + ' Years';
+        return year;
+    }
+
+    function clearFmsDMCalculated() {
+        var ageEl = document.getElementById('fms_dm_diag_age');
+        if (ageEl) ageEl.value = '';
+        var noteEl = document.getElementById('fms_dm_duration_note');
+        if (noteEl) {
+            noteEl.textContent = '';
+            noteEl.hidden = true;
+        }
+        var durationEl = document.getElementById('fms_dm_duration');
+        if (durationEl && durationEl.getAttribute('data-auto') === '1') {
+            durationEl.value = '';
+            durationEl.setAttribute('data-auto', '0');
         }
     }
 
-    // 4. Hitung BMI Otomatis & Cek Komorbiditas Obesitas
+    function classifyFmsDuration(years) {
+        if (years === 0) return FMS_DURATION_VALUES.newly;
+        if (years <= 5) return FMS_DURATION_VALUES.oneToFive;
+        if (years <= 10) return FMS_DURATION_VALUES.overFiveToTen;
+        return FMS_DURATION_VALUES.overTen;
+    }
+
+    function markFmsDMYearManual() {
+        var durationEl = document.getElementById('fms_dm_duration');
+        if (durationEl) durationEl.setAttribute('data-auto', '0');
+    }
+
+    function calculateFmsDMYear() {
+        var yearEl = document.getElementById('fms_dm_diag_year');
+        var ageEl = document.getElementById('fms_dm_diag_age');
+        var durationEl = document.getElementById('fms_dm_duration');
+        var noteEl = document.getElementById('fms_dm_duration_note');
+        if (!yearEl || !ageEl || !durationEl || !noteEl) return;
+        var birthYear = readFmsDateYear('fms_dob');
+        var encounterYear = readFmsDateYear('fms_procedure_date');
+        var rawYear = String(yearEl.value || '').trim();
+        var diagYear = /^\d{4}$/.test(rawYear) ? parseInt(rawYear, 10) : null;
+        var valid = birthYear !== null && encounterYear !== null && diagYear !== null
+            && diagYear >= 1900 && diagYear <= 2100
+            && diagYear >= birthYear && diagYear <= encounterYear;
+        if (!valid) {
+            clearFmsDMCalculated();
+            return;
+        }
+        var ageAtDiagnosis = diagYear - birthYear;
+        var durationYears = encounterYear - diagYear;
+        ageEl.value = ageAtDiagnosis + ' ' + FMS_YEARS_UNIT;
+        durationEl.value = classifyFmsDuration(durationYears);
+        durationEl.setAttribute('data-auto', '1');
+        noteEl.textContent = FMS_ESTIMATED_DURATION_LABEL + ': ' + durationYears + ' ' + FMS_YEARS_UNIT + '.';
+        noteEl.hidden = false;
+    }
+
+    // 4. Hitung BMI Otomatis, Klasifikasi Dewasa (MOH CPG 2023) & Cek Komorbiditas Obesitas
+    var FMS_BMI_CLASS_LABELS = {
+        underweight: '{% t "Underweight" "Kurang Berat Badan" %}',
+        normal: '{% t "Normal" "Normal" %}',
+        overweight: '{% t "Overweight" "Berlebihan Berat Badan" %}',
+        obesity1: '{% t "Obesity Class I" "Obesiti Kelas I" %}',
+        obesity2: '{% t "Obesity Class II" "Obesiti Kelas II" %}',
+        obesity3: '{% t "Obesity Class III" "Obesiti Kelas III" %}',
+        notApplicable: '{% t "Not applicable (under 18)" "Tidak berkenaan (bawah 18)" %}'
+    };
+
+    function classifyFmsAdultBMI(bmi) {
+        if (!Number.isFinite(bmi) || bmi <= 0) return null;
+        if (bmi < 18.5) return 'underweight';
+        if (bmi < 23.0) return 'normal';
+        if (bmi < 27.5) return 'overweight';
+        if (bmi < 32.5) return 'obesity1';
+        if (bmi < 37.5) return 'obesity2';
+        return 'obesity3';
+    }
+
+    function getFmsAgeYears() {
+        var ageEl = document.getElementById('fms_age');
+        if (!ageEl || !ageEl.value) return null;
+        var match = String(ageEl.value).match(/\d+/);
+        if (!match) return null;
+        var age = parseInt(match[0], 10);
+        return (age >= 0 && age < 130) ? age : null;
+    }
+
+    function setFmsBmiClassification(value) {
+        var classInput = document.getElementById('fms_bmi_classification');
+        if (!classInput) return;
+        classInput.value = value || '';
+        classInput.className = 'fms-derived-input';
+    }
+
     function calculateFmsBMI() {
-        var h = parseFloat(document.getElementById('fms_height').value);
-        var w = parseFloat(document.getElementById('fms_weight').value);
+        var heightInput = document.getElementById('fms_height');
+        var weightInput = document.getElementById('fms_weight');
         var bmiInput = document.getElementById('fms_bmi_display');
-        var badge = document.getElementById('fms_bmi_badge');
-        
-        var obesityCheckbox = document.querySelector('input[name="comorbidities"][value="Obesity (BMI > 27.5)"]');
+        if (!heightInput || !weightInput || !bmiInput) return;
+
+        var h = parseFloat(heightInput.value);
+        var w = parseFloat(weightInput.value);
+        var validInputs = heightInput.value !== '' && weightInput.value !== ''
+            && Number.isFinite(h) && Number.isFinite(w) && h > 0 && w > 0
+            && heightInput.checkValidity() && weightInput.checkValidity();
+
+        var obesityCheckbox = document.getElementById('fms_obesity_hidden');
         var noneCheckbox = document.querySelector('input[name="comorbidities"][value="None"]');
 
-        if (h > 0 && w > 0) {
-            var hm = h / 100.0;
-            var bmi = (w / (hm * hm)).toFixed(1);
-            bmiInput.value = bmi;
-            badge.style.display = 'inline-block';
-
-            if (bmi < 18.5) {
-                badge.innerText = 'Underweight';
-                badge.style.background = '#e0f2fe';
-                badge.style.color = '#0284c7';
-                badge.style.border = '1px solid #bae6fd';
-                if (obesityCheckbox) obesityCheckbox.checked = false;
-            } else if (bmi < 23.0) {
-                badge.innerText = 'Normal';
-                badge.style.background = '#f0fdf4';
-                badge.style.color = '#16a34a';
-                badge.style.border = '1px solid #bbf7d0';
-                if (obesityCheckbox) obesityCheckbox.checked = false;
-            } else if (bmi <= 27.5) {
-                badge.innerText = 'Overweight';
-                badge.style.background = '#fffbeb';
-                badge.style.color = '#d97706';
-                badge.style.border = '1px solid #fde68a';
-                if (obesityCheckbox) obesityCheckbox.checked = false;
-            } else {
-                badge.innerText = 'Obese (High Risk)';
-                badge.style.background = '#fef2f2';
-                badge.style.color = '#dc2626';
-                badge.style.border = '1px solid #fecaca';
-                
-                if (obesityCheckbox) {
-                    obesityCheckbox.checked = true;
-                    if (noneCheckbox) noneCheckbox.checked = false;
-                }
-            }
-        } else {
+        if (!validInputs) {
             bmiInput.value = '';
-            badge.style.display = 'none';
+            setFmsBmiClassification('');
+            return;
+        }
+
+        var hm = h / 100.0;
+        var rawBmi = w / (hm * hm);
+        if (!Number.isFinite(rawBmi) || rawBmi <= 0) {
+            bmiInput.value = '';
+            setFmsBmiClassification('');
+            return;
+        }
+
+        var displayBmi = rawBmi.toFixed(1);
+        bmiInput.value = displayBmi;
+
+        var age = getFmsAgeYears();
+        if (age === null) {
+            setFmsBmiClassification('');
+        } else if (age < 18) {
+            setFmsBmiClassification(FMS_BMI_CLASS_LABELS.notApplicable);
+        } else {
+            var category = classifyFmsAdultBMI(rawBmi);
+            setFmsBmiClassification(FMS_BMI_CLASS_LABELS[category]);
+        }
+
+        // Kekalkan tingkah laku sedia ada: semakan obesiti menggunakan BMI satu tempat perpuluhan.
+        if (parseFloat(displayBmi) > 27.5) {
+            if (obesityCheckbox) {
+                obesityCheckbox.disabled = false;
+                obesityCheckbox.checked = true;
+                if (noneCheckbox) noneCheckbox.checked = false;
+            }
+        } else if (obesityCheckbox) {
+            obesityCheckbox.checked = false;
+            obesityCheckbox.disabled = true;
         }
     }
 
-    // 5. Hitung Stadium CKD Otomatis Berdasarkan eGFR (KDIGO Guidelines)
+    // 5. Kategori eGFR Otomatis (KDIGO G1-G5); eGFR berasingan bukan diagnosis CKD
     function calculateFmsCKD() {
-        var egfr = parseFloat(document.getElementById('fms_egfr').value);
+        var egfrEl = document.getElementById('fms_egfr');
         var ckdDisplay = document.getElementById('fms_ckd_display');
-        var ckdBadge = document.getElementById('fms_ckd_badge');
-        var ckdCheckbox = document.querySelector('input[name="comorbidities"][value="Chronic Kidney Disease (CKD)"]');
-        var noneCheckbox = document.querySelector('input[name="comorbidities"][value="None"]');
-
-        if (egfr > 0) {
-            ckdBadge.style.display = 'inline-block';
-            if (egfr >= 90) {
-                ckdDisplay.value = 'Stage 1';
-                ckdBadge.innerText = 'Stage 1: Normal / High';
-                ckdBadge.style.background = '#f0fdf4';
-                ckdBadge.style.color = '#16a34a';
-                ckdBadge.style.border = '1px solid #bbf7d0';
-            } else if (egfr >= 60) {
-                ckdDisplay.value = 'Stage 2';
-                ckdBadge.innerText = 'Stage 2: Mild';
-                ckdBadge.style.background = '#f0fdf4';
-                ckdBadge.style.color = '#16a34a';
-                ckdBadge.style.border = '1px solid #bbf7d0';
-            } else if (egfr >= 45) {
-                ckdDisplay.value = 'Stage 3A';
-                ckdBadge.innerText = 'Stage 3A: Mild-Mod';
-                ckdBadge.style.background = '#fffbeb';
-                ckdBadge.style.color = '#d97706';
-                ckdBadge.style.border = '1px solid #fde68a';
-                if (ckdCheckbox) { ckdCheckbox.checked = true; if (noneCheckbox) noneCheckbox.checked = false; }
-            } else if (egfr >= 30) {
-                ckdDisplay.value = 'Stage 3B';
-                ckdBadge.innerText = 'Stage 3B: Mod-Severe';
-                ckdBadge.style.background = '#fffbeb';
-                ckdBadge.style.color = '#d97706';
-                ckdBadge.style.border = '1px solid #fde68a';
-                if (ckdCheckbox) { ckdCheckbox.checked = true; if (noneCheckbox) noneCheckbox.checked = false; }
-            } else if (egfr >= 15) {
-                ckdDisplay.value = 'Stage 4';
-                ckdBadge.innerText = 'Stage 4: Severe';
-                ckdBadge.style.background = '#fef2f2';
-                ckdBadge.style.color = '#dc2626';
-                ckdBadge.style.border = '1px solid #fecaca';
-                if (ckdCheckbox) { ckdCheckbox.checked = true; if (noneCheckbox) noneCheckbox.checked = false; }
-            } else {
-                ckdDisplay.value = 'Stage 5';
-                ckdBadge.innerText = 'Stage 5: Failure';
-                ckdBadge.style.background = '#fef2f2';
-                ckdBadge.style.color = '#dc2626';
-                ckdBadge.style.border = '1px solid #fecaca';
-                if (ckdCheckbox) { ckdCheckbox.checked = true; if (noneCheckbox) noneCheckbox.checked = false; }
-            }
-        } else {
-            ckdDisplay.value = '';
-            ckdBadge.style.display = 'none';
+        var ckdStageHidden = document.getElementById('fms_ckd_stage');
+        if (!egfrEl || !ckdDisplay || !ckdStageHidden) return;
+        var raw = String(egfrEl.value || '').trim();
+        var egfr = parseFloat(raw);
+        var valid = raw !== '' && Number.isFinite(egfr) && egfr > 0 && egfrEl.checkValidity();
+        var category = '';
+        if (valid) {
+            if (egfr >= 90) category = 'G1';
+            else if (egfr >= 60) category = 'G2';
+            else if (egfr >= 45) category = 'G3a';
+            else if (egfr >= 30) category = 'G3b';
+            else if (egfr >= 15) category = 'G4';
+            else category = 'G5';
         }
+        ckdDisplay.value = category;
+        ckdStageHidden.value = category;
+    }
+
+    // 5A. Gaya hidup bersyarat & pengiraan Pack Years / minuman standard
+    function setFmsConditionalSection(container, active) {
+        if (!container) return;
+        container.hidden = !active;
+        container.querySelectorAll('input, select').forEach(function(el) {
+            var derived = el.classList.contains('fms-derived-input');
+            el.disabled = derived ? true : !active;
+            if (!active) {
+                if (el.type === 'checkbox' || el.type === 'radio') el.checked = false;
+                else if (el.tagName === 'SELECT') el.selectedIndex = 0;
+                else el.value = '';
+            }
+        });
+    }
+
+    function syncFmsLifestyleSections() {
+        var smoking = document.getElementById('fms_smoking_status');
+        var smokingDetails = document.getElementById('fms_smoking_details');
+        var smokingActive = !!smoking && (smoking.value === 'Current smoker' || smoking.value === 'Former smoker');
+        setFmsConditionalSection(smokingDetails, smokingActive);
+        var activeSmokerHidden = document.getElementById('fms_active_smoker_hidden');
+        if (activeSmokerHidden) {
+            var isCurrent = !!smoking && smoking.value === 'Current smoker';
+            activeSmokerHidden.disabled = !isCurrent;
+            activeSmokerHidden.checked = isCurrent;
+            if (isCurrent) {
+                var none = document.getElementById('fms_comorbid_none');
+                if (none) none.checked = false;
+            }
+        }
+        var alcohol = document.getElementById('fms_alcohol_status');
+        var alcoholDetails = document.getElementById('fms_alcohol_details');
+        var alcoholActive = !!alcohol && (alcohol.value === 'Current drinker' || alcohol.value === 'Former drinker');
+        setFmsConditionalSection(alcoholDetails, alcoholActive);
+        calculateFmsPackYears();
+        calculateFmsAlcoholWeek();
+    }
+
+    function calculateFmsPackYears() {
+        var out = document.getElementById('fms_pack_years');
+        var cigEl = document.getElementById('fms_cigs_per_day');
+        var yrsEl = document.getElementById('fms_years_smoked');
+        if (!out || !cigEl || !yrsEl) return;
+        var rawC = String(cigEl.value || '').trim();
+        var rawY = String(yrsEl.value || '').trim();
+        var c = parseFloat(rawC);
+        var y = parseFloat(rawY);
+        var valid = rawC !== '' && rawY !== '' && Number.isFinite(c) && Number.isFinite(y)
+            && c > 0 && y >= 0 && cigEl.checkValidity() && yrsEl.checkValidity();
+        if (!valid) {
+            out.value = '';
+            return;
+        }
+        var packYears = (c / 20) * y;
+        out.value = (Number.isFinite(packYears) && packYears >= 0) ? packYears.toFixed(1) : '';
+    }
+
+    function calculateFmsAlcoholWeek() {
+        var out = document.getElementById('fms_alcohol_week');
+        var drinksEl = document.getElementById('fms_alcohol_drinks');
+        var daysEl = document.getElementById('fms_alcohol_days');
+        if (!out || !drinksEl || !daysEl) return;
+        var rawD = String(drinksEl.value || '').trim();
+        var rawDays = String(daysEl.value || '').trim();
+        var d = parseFloat(rawD);
+        var days = parseFloat(rawDays);
+        var valid = rawD !== '' && rawDays !== '' && Number.isFinite(d) && Number.isFinite(days)
+            && d >= 0 && days >= 0 && days <= 7 && drinksEl.checkValidity() && daysEl.checkValidity();
+        if (!valid) {
+            out.value = '';
+            return;
+        }
+        var weekly = d * days;
+        out.value = (Number.isFinite(weekly) && weekly >= 0) ? weekly.toFixed(1) : '';
+    }
+
+    // 5A-2. Siasatan air kencing: UACR, UPCR & dipstick (pelbagai dibenarkan)
+    var FMS_UACR_LABELS = {
+        a1: '{% t "A1: Normal to mildly increased" "A1: Normal hingga peningkatan ringan" %}',
+        a2: '{% t "A2 / Microalbuminuria" "A2 / Mikroalbuminuria" %}',
+        a3: '{% t "A3 / Macroalbuminuria" "A3 / Makroalbuminuria" %}'
+    };
+    var FMS_UPCR_LABELS = {
+        normal: '{% t "Normal to mildly increased" "Normal hingga peningkatan ringan" %}',
+        moderate: '{% t "Moderately increased proteinuria" "Proteinuria meningkat sederhana" %}',
+        severe: '{% t "Severely increased proteinuria" "Proteinuria meningkat teruk" %}'
+    };
+
+    function calculateFmsUacr() {
+        var input = document.getElementById('fms_uacr_value');
+        var unitEl = document.getElementById('fms_uacr_unit');
+        var out = document.getElementById('fms_uacr_class');
+        if (!input || !unitEl || !out) return;
+        var raw = String(input.value || '').trim();
+        var value = parseFloat(raw);
+        var valid = raw !== '' && Number.isFinite(value) && value >= 0 && input.checkValidity();
+        if (!valid) {
+            out.value = '';
+            return;
+        }
+        if (unitEl.value === 'mg/g') {
+            if (value < 30) out.value = FMS_UACR_LABELS.a1;
+            else if (value <= 300) out.value = FMS_UACR_LABELS.a2;
+            else out.value = FMS_UACR_LABELS.a3;
+        } else {
+            if (value < 3) out.value = FMS_UACR_LABELS.a1;
+            else if (value <= 30) out.value = FMS_UACR_LABELS.a2;
+            else out.value = FMS_UACR_LABELS.a3;
+        }
+    }
+
+    function calculateFmsUpcr() {
+        var input = document.getElementById('fms_upcr_value');
+        var unitEl = document.getElementById('fms_upcr_unit');
+        var out = document.getElementById('fms_upcr_class');
+        if (!input || !unitEl || !out) return;
+        var raw = String(input.value || '').trim();
+        var value = parseFloat(raw);
+        var valid = raw !== '' && Number.isFinite(value) && value >= 0 && input.checkValidity();
+        if (!valid) {
+            out.value = '';
+            return;
+        }
+        if (unitEl.value === 'mg/g') {
+            if (value < 150) out.value = FMS_UPCR_LABELS.normal;
+            else if (value <= 500) out.value = FMS_UPCR_LABELS.moderate;
+            else out.value = FMS_UPCR_LABELS.severe;
+        } else {
+            if (value < 15) out.value = FMS_UPCR_LABELS.normal;
+            else if (value <= 50) out.value = FMS_UPCR_LABELS.moderate;
+            else out.value = FMS_UPCR_LABELS.severe;
+        }
+    }
+
+    function syncFmsUrineExclusive(changed) {
+        var notDone = document.getElementById('fms_urine_not_done');
+        var boxes = document.querySelectorAll('input[name="urine_investigations"]');
+        if (!notDone) return;
+        if (changed === notDone && notDone.checked) {
+            boxes.forEach(function(cb) {
+                if (cb !== notDone) cb.checked = false;
+            });
+        } else if (changed && changed !== notDone && changed.checked) {
+            notDone.checked = false;
+        }
+        var anyChecked = Array.from(boxes).some(function(cb) { return cb.checked; });
+        if (!anyChecked) notDone.checked = true;
+    }
+
+    function syncFmsUrineSections() {
+        var uacrBox = document.getElementById('fms_urine_uacr');
+        var upcrBox = document.getElementById('fms_urine_upcr');
+        var dipstickBox = document.getElementById('fms_urine_dipstick_check');
+        setFmsConditionalSection(document.getElementById('fms_uacr_details'), !!(uacrBox && uacrBox.checked));
+        setFmsConditionalSection(document.getElementById('fms_upcr_details'), !!(upcrBox && upcrBox.checked));
+        setFmsConditionalSection(document.getElementById('fms_dipstick_details'), !!(dipstickBox && dipstickBox.checked));
+        calculateFmsUacr();
+        calculateFmsUpcr();
+    }
+
+    function initFmsUrineControls() {
+        document.querySelectorAll('input[name="urine_investigations"]').forEach(function(cb) {
+            cb.addEventListener('change', function() {
+                syncFmsUrineExclusive(cb);
+                syncFmsUrineSections();
+            });
+        });
+        syncFmsUrineSections();
+    }
+
+    // 5A-3. FIB-4 & klasifikasi risiko fibrosis (umur daripada Seksyen 1)
+    var FMS_FIB4_LABELS = {
+        low: '{% t "Low Risk" "Risiko Rendah" %}',
+        intermediate: '{% t "Intermediate Risk" "Risiko Pertengahan" %}',
+        high: '{% t "High Risk" "Risiko Tinggi" %}'
+    };
+
+    function calculateFmsFib4() {
+        var out = document.getElementById('fms_fib4');
+        var classEl = document.getElementById('fms_fib4_class');
+        var noteEl = document.getElementById('fms_fib4_age_note');
+        var altEl = document.getElementById('fms_alt');
+        var astEl = document.getElementById('fms_ast');
+        var pltEl = document.getElementById('fms_platelets');
+        if (!out || !classEl || !altEl || !astEl || !pltEl) return;
+        function resetFib4() {
+            out.value = '';
+            classEl.value = '';
+            if (noteEl) noteEl.hidden = true;
+        }
+        var rawAlt = String(altEl.value || '').trim();
+        var rawAst = String(astEl.value || '').trim();
+        var rawPlt = String(pltEl.value || '').trim();
+        var alt = parseFloat(rawAlt);
+        var ast = parseFloat(rawAst);
+        var plt = parseFloat(rawPlt);
+        var age = getFmsAgeYears();
+        var valid = rawAlt !== '' && rawAst !== '' && rawPlt !== ''
+            && Number.isFinite(alt) && Number.isFinite(ast) && Number.isFinite(plt)
+            && alt > 0 && ast > 0 && plt > 0 && age !== null
+            && altEl.checkValidity() && astEl.checkValidity() && pltEl.checkValidity();
+        if (!valid) {
+            resetFib4();
+            return;
+        }
+        var fib4 = (age * ast) / (plt * Math.sqrt(alt));
+        if (!Number.isFinite(fib4) || fib4 <= 0) {
+            resetFib4();
+            return;
+        }
+        out.value = fib4.toFixed(2);
+        if (age < 35) {
+            classEl.value = '';
+            if (noteEl) noteEl.hidden = false;
+            return;
+        }
+        if (noteEl) noteEl.hidden = true;
+        var risk;
+        if (age >= 65) {
+            if (fib4 < 2.0) risk = 'low';
+            else if (fib4 <= 2.67) risk = 'intermediate';
+            else risk = 'high';
+        } else {
+            if (fib4 < 1.3) risk = 'low';
+            else if (fib4 <= 2.67) risk = 'intermediate';
+            else risk = 'high';
+        }
+        classEl.value = FMS_FIB4_LABELS[risk];
+    }
+
+    function resetFmsEdScreening() {
+        var select = document.getElementById('fms_ed_screening');
+        if (select) {
+            select.value = 'Not Assessed';
+            delete select.dataset.autoNa;
+        }
+        var hidden = document.getElementById('fms_ed_screening_hidden');
+        if (hidden) hidden.value = '';
+    }
+
+    function syncFmsEdScreening() {
+        var select = document.getElementById('fms_ed_screening');
+        var hidden = document.getElementById('fms_ed_screening_hidden');
+        var femaleRadio = document.getElementById('gender_female');
+        if (!select) return;
+        var isFemale = !!(femaleRadio && femaleRadio.checked);
+        if (isFemale) {
+            select.value = 'Not Applicable';
+            select.disabled = true;
+            select.removeAttribute('name');
+            select.tabIndex = -1;
+            select.setAttribute('aria-disabled', 'true');
+            select.classList.add('fms-derived-input');
+            select.dataset.autoNa = '1';
+            if (hidden) {
+                hidden.value = 'Not Applicable';
+                hidden.name = 'ed_screening';
+                hidden.disabled = false;
+            }
+            return;
+        }
+        if (select.dataset.autoNa === '1') {
+            select.value = 'Not Assessed';
+            delete select.dataset.autoNa;
+        }
+        select.disabled = false;
+        select.name = 'ed_screening';
+        select.removeAttribute('tabindex');
+        select.removeAttribute('aria-disabled');
+        select.classList.remove('fms-derived-input');
+        if (hidden) {
+            hidden.value = '';
+            hidden.disabled = true;
+            hidden.removeAttribute('name');
+        }
+    }
+
+    function initFmsSection5Controls() {
+        var genderMale = document.getElementById('gender_male');
+        var genderFemale = document.getElementById('gender_female');
+        if (genderMale) genderMale.addEventListener('change', function() {
+            if (genderMale.checked) syncFmsEdScreening();
+        });
+        if (genderFemale) genderFemale.addEventListener('change', function() {
+            if (genderFemale.checked) syncFmsEdScreening();
+        });
+        var mrnEl = document.getElementById('fms_mrn_input');
+        if (mrnEl) mrnEl.addEventListener('input', function() {
+            resetFmsEdScreening();
+            syncFmsEdScreening();
+        });
+        syncFmsEdScreening();
+    }
+
+    function initFmsRefinementControls() {
+        syncFmsDmType();
+        syncFmsLifestyleSections();
+        initFmsUrineControls();
+        initFmsSection5Controls();
+        calculateFmsDMYear();
+        calculateFmsPackYears();
+        calculateFmsAlcoholWeek();
+        calculateFmsCKD();
+        calculateFmsFib4();
+    }
+
+    // 5B. Komorbiditi bersyarat, spesifikasi "Other" & pengecualian None
+    function clearFmsContainerFields(container) {
+        if (!container) return;
+        container.querySelectorAll('input').forEach(function(inp) {
+            if (inp.type === 'checkbox' || inp.type === 'radio') {
+                inp.checked = false;
+            } else {
+                inp.value = '';
+            }
+            inp.disabled = true;
+        });
+    }
+
+    function syncFmsConditionalBlock(parentId, detailsId) {
+        var parent = document.getElementById(parentId);
+        var details = document.getElementById(detailsId);
+        if (!parent || !details) return;
+        var active = parent.checked;
+        details.hidden = !active;
+        if (!active) {
+            clearFmsContainerFields(details);
+        } else {
+            details.querySelectorAll('input[type="checkbox"]').forEach(function(inp) {
+                inp.disabled = false;
+            });
+        }
+    }
+
+    function syncFmsOtherSpec(checkboxId, wrapId, inputId) {
+        var cb = document.getElementById(checkboxId);
+        var wrap = document.getElementById(wrapId);
+        var input = document.getElementById(inputId);
+        if (!cb || !wrap || !input) return;
+        var active = cb.checked && !cb.disabled;
+        wrap.hidden = !active;
+        input.disabled = !active;
+        if (!active) input.value = '';
+    }
+
+    function syncFmsComorbidSections() {
+        syncFmsConditionalBlock('fms_comorbid_chd', 'fms_chd_details');
+        syncFmsConditionalBlock('fms_comorbid_pvd', 'fms_pvd_details');
+        syncFmsOtherSpec('fms_chd_other', 'fms_chd_other_wrap', 'fms_chd_other_specify');
+        syncFmsOtherSpec('fms_pvd_other', 'fms_pvd_other_wrap', 'fms_pvd_other_specify');
+        syncFmsOtherSpec('fms_comorbid_other', 'fms_comorbid_other_wrap', 'fms_comorbid_other_specify');
+    }
+
+    function syncFmsComorbidityNone(changedCheckbox) {
+        var none = document.getElementById('fms_comorbid_none');
+        if (!none) return;
+        if (changedCheckbox === none && none.checked) {
+            document.querySelectorAll('input[name="comorbidities"]').forEach(function(cb) {
+                if (cb !== none) cb.checked = false;
+            });
+        } else if (changedCheckbox && changedCheckbox !== none && changedCheckbox.checked) {
+            none.checked = false;
+        }
+    }
+
+    function initFmsComorbidityControls() {
+        document.querySelectorAll('input[name="comorbidities"]').forEach(function(cb) {
+            cb.addEventListener('change', function() {
+                syncFmsComorbidityNone(cb);
+                syncFmsComorbidSections();
+            });
+        });
+        ['fms_chd_other', 'fms_pvd_other'].forEach(function(id) {
+            var cb = document.getElementById(id);
+            if (cb) cb.addEventListener('change', syncFmsComorbidSections);
+        });
+        syncFmsComorbidSections();
     }
 
     // 6. Pengiraan Pintar myCPD 2.0 (Domain + Duration + Peranan)
@@ -1576,7 +2391,15 @@
         {% endfor %}
     };
 
+    {% if selected_patient %}
+    fmsKnownPatients["{{ selected_patient.display_label|lower|escapejs }}".split(' (')[0].trim()] = {
+        label: "{{ selected_patient.display_label|escapejs }}",
+        visits: {{ selected_patient.visit_count }}
+    };
+    {% endif %}
+
     function checkFmsVisitType() {
+        syncFmsDmType();
         var mrnInput = document.getElementById('fms_mrn_input');
         var badge = document.getElementById('fmsVisitTypeBadge');
         var followupInput = document.getElementById('fmsIsFollowupInput');
@@ -1585,17 +2408,31 @@
         var prevHint = document.getElementById('fmsPreviousVisitHint');
         var targetYes = document.getElementById('fms_target_yes');
         var targetNo = document.getElementById('fms_target_no');
+        var procedureEl = document.getElementById('fms_procedure_name');
+        var dmTypeEl = document.getElementById('fms_dm_type');
+        var hba1cEl = document.getElementById('fms_hba1c_input');
+        var hba1cMarker = document.getElementById('fms_hba1c_required_marker');
 
         if (!mrnInput || !cusumSection) return;
 
         var token = (mrnInput.value || '').trim().toLowerCase();
-        var existing = fmsKnownPatients[token];
+        var existing = Object.hasOwn(fmsKnownPatients, token) && fmsKnownPatients[token];
+        var procedureText = procedureEl ? procedureEl.value.toLowerCase() : '';
+        var dmTypeText = dmTypeEl ? dmTypeEl.value.toLowerCase() : '';
+        var t2dmProgramme = (
+            procedureText.indexOf('type 2') > -1
+            || procedureText.indexOf('t2dm') > -1
+            || dmTypeText.indexOf('type 2') > -1
+            || dmTypeText.indexOf('t2dm') > -1
+        );
+        if (hba1cEl) hba1cEl.required = !existing && t2dmProgramme;
+        if (hba1cMarker) hba1cMarker.style.display = (!existing && t2dmProgramme) ? 'inline' : 'none';
 
         if (existing) {
             // 2nd+ Visit (Follow-Up) -> Aktifkan CUSUM Evaluation
             if (followupInput) followupInput.value = '1';
             if (badge) {
-                badge.textContent = '● Follow-Up Visit #' + (existing.visits + 1) + ' • CUSUM Active';
+                badge.textContent = '● Follow-Up Visit #' + (existing.visits + 1);
                 badge.style.background = '#dcfce7';
                 badge.style.color = '#15803d';
                 badge.style.borderColor = '#bbf7d0';
@@ -1611,7 +2448,7 @@
             // 1st Visit (Baseline) -> Sembunyikan CUSUM Evaluation
             if (followupInput) followupInput.value = '0';
             if (badge) {
-                badge.textContent = '● 1st Visit • Baseline Encounter';
+                badge.textContent = '● Visit type confirmed on save';
                 badge.style.background = 'white';
                 badge.style.color = '#6d3ec4';
                 badge.style.borderColor = '#d8c7f4';
@@ -1681,6 +2518,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', checkFmsVisitType);
+    document.addEventListener('DOMContentLoaded', initFmsComorbidityControls);
+    document.addEventListener('DOMContentLoaded', initFmsRefinementControls);
 </script>
 
 {% if policy_audit_active %}

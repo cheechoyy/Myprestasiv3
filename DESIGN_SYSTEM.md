@@ -32,6 +32,12 @@ Login membawa palet ungu dan aset hero landing ke latar sepenuh halaman. Letakka
 
 Pendaftaran dan pemulihan kata laluan menggunakan asas visual login melalui templat autentikasi bersama, `static/css/account.css` dan pemilih bahasa sedia ada. Pendaftaran menggabungkan cerita onboarding dan borang responsif. Langkah pemulihan menggunakan satu kad dengan keadaan permintaan, pengesahan, pautan tidak sah dan selesai.
 
+## Performance Staf
+
+Pada desktop, hanya garis masa Roadmap ditatal dalam panel. Kekalkan ringkasan, penapis, pilihan paparan dan kesediaan portfolio di luar kawasan tatal. Letakkan Profile Insights dalam kad Holistic Benchmark selepas senarai skor, pencapaian inovasi di bawah CUSUM dan ringkasan EWMA selebar halaman di bawah grid utama. Gunakan tatal halaman biasa pada ruang sempit atau pendek.
+
+Susun Roadmap, radar bersama Profile Insights, dan Score Summary bersama CUSUM dalam tiga lajur mengikut lebar ruang selepas sidebar. Pada ruang sempit, susun semula kepada dua atau satu lajur. Gunakan kunci modul untuk menghubungkan kad dan radar 4–4–2. Warna nod menunjukkan kemajuan aktiviti. Gradien radar menunjukkan skor 0–100. Bezakan sifar, data tiada dan skor sementara melalui teks. Sediakan senarai skor, kawalan papan kekunci dan sokongan pengurangan gerakan.
+
 ## 3. Pengesahan visual yang masih diperlukan
 
 - Landing menggunakan `lang="en"`, satu landmark `main` dan pautan langkau. Kandungan tersedia dalam markup dan gerakan dikawal melalui `prefers-reduced-motion`. Semak paparan tanpa JavaScript, label SVG, papan kekunci dan sentuhan pada saiz mudah alih serta ketika zoom. Pratonton berkongsi ruang grid supaya tinggi panel mengambil kira teks terpanjang tanpa memotongnya.

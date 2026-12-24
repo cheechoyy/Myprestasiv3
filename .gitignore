@@ -30,6 +30,7 @@ env/
 db.sqlite3
 /media
 /staticfiles
+/.local-dev/
 .env
 
 # Local database backups (never commit presentation data)

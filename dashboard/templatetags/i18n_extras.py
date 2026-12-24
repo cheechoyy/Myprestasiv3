@@ -21,3 +21,20 @@ def translate_tag(context, english, malay=None):
     if malay is not None:
         return malay if language == 'ms' else english
     return translate(english, language)
+
+
+@register.filter
+def location_label(value):
+    """Translate synthetic scope keys for display only, never for lookups."""
+    from django.conf import settings
+
+    if getattr(settings, 'CLINIC_DIRECTORY_SOURCE', '') != 'synthetic':
+        return value
+    return {
+        'Demo State A (State)': 'Sarawak',
+        'Demo State B (State)': 'Sabah',
+        'Demo State A': 'Sarawak',
+        'Demo State B': 'Sabah',
+        'Demo Clinic A': 'Klinik Kesihatan Seri Harmoni',
+        'Demo Clinic B': 'Klinik Kesihatan Seri Murni',
+    }.get(value, value)

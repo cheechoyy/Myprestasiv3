@@ -53,7 +53,7 @@
             </div>
             <div>
                 <label for="profile-facility">{% t "Facility" "Fasiliti" %}</label>
-                <input id="profile-facility" type="text" value="{{ user.profile.assigned_facility|default_if_none:'' }}" readonly>
+                <input id="profile-facility" type="text" value="{{ user.profile.assigned_facility|default_if_none:''|location_label }}" readonly>
             </div>
             <div>
                 <label for="profile-role">{% t "Role" "Peranan" %}</label>
@@ -62,7 +62,7 @@
             {% if profile_can_update %}
                 <div>
                     <label for="profile-scope">{% t "Access Scope" "Skop Akses" %}</label>
-                    <input id="profile-scope" type="text" value="{% if hod_facility_label == 'All Facilities' %}{% t 'All Facilities' 'Semua Fasiliti' %}{% else %}{{ hod_facility_label }}{% endif %}" readonly>
+                    <input id="profile-scope" type="text" value="{% if hod_facility_label == 'All Facilities' %}{% t 'All Facilities' 'Semua Fasiliti' %}{% else %}{{ hod_facility_label|location_label }}{% endif %}" readonly>
                 </div>
             {% endif %}
         </div>

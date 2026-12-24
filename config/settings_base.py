@@ -118,3 +118,9 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 
 # Perbarui masa aktif sesi secara otomatis setiap kali ada interaksi/request
 SESSION_SAVE_EVERY_REQUEST = True
+
+# Ambang kelayakan KPI HbA1c asas FMS (penanda aras khusus MyPrestasi, bukan
+# ambang MOH asal). Boleh diubah melalui konfigurasi; UI admin ditangguhkan.
+HBA1C_KPI_ELIGIBILITY_THRESHOLD = 12.0
+# Kohort sandaran >7.0% dimatikan secara lalai supaya tidak mengatasi ambang.
+HBA1C_FALLBACK_COHORT_ENABLED = False

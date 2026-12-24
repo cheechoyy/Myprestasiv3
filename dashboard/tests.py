@@ -44,6 +44,10 @@ from .services import (
     _kkm_hba1c_result,
     build_cpd_trajectory,
     calculate_pri_score,
+    get_fms_clinical_score,
+    get_fms_new_patient_registrations,
+    get_fms_outcome_cusum,
+    get_fms_patient_monitoring,
     get_module_scores,
 )
 from .views import (
@@ -51,7 +55,6 @@ from .views import (
     POLICY_MULTI_OPTIONS,
     _average_reflection_domains,
     _build_hod_module_scorecards,
-    _build_hod_staff_picker,
     _parse_datetime_value,
 )
 
@@ -748,6 +751,7 @@ class ClinicalProcedurePhase2Tests(TestCase):
             'form_type': 'skills_fms',
             'facility': 'Klinik Kesihatan Medong',
             'procedure_date': '2026-10-21',
+            'patient_nric': 'DEMOONLYCASE1',
             'procedure_name': 'Type 2 Diabetes Mellitus (T2DM)',
             'duration_illness': '> 5 Years',
             'comorbidities': [
@@ -770,6 +774,7 @@ class ClinicalProcedurePhase2Tests(TestCase):
         )
 
     def _post_fms(self, **overrides):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
         data = self._fms_data()
         data.update(overrides)
         return self.client.post(
@@ -858,7 +863,7 @@ class ClinicalProcedurePhase2Tests(TestCase):
         self.assertTrue(log.target_achieved)
         self.assertTrue(log.is_successful)
         self.assertFalse(log.complication_occurred)
-        self.assertIsNone(log.patient_ref)
+        self.assertEqual(log.patient_ref, hash_patient_ref('DEMOONLYCASE1'))
         self.assertIsNone(log.primary_diagnosis)
         self.assertIsNone(log.previous_intervention)
         self.assertIsNone(log.lvef_percent)
@@ -949,6 +954,7 @@ class ClinicalProcedurePhase2Tests(TestCase):
 
     def test_fms_blank_optional_fields_become_null_or_empty(self):
         response = self._post_fms(
+            procedure_name='Hypertension',
             duration_illness='',
             hba1c_percent='',
             ldl_mmol_l='',
@@ -957,23 +963,771 @@ class ClinicalProcedurePhase2Tests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         log = ProcedureLog.objects.get(officer=self.user)
+        self.assertEqual(log.procedure_name, 'Hypertension')
         self.assertIsNone(log.duration_illness)
         self.assertIsNone(log.hba1c_percent)
         self.assertIsNone(log.ldl_mmol_l)
         self.assertEqual(log.comorbidities, [])
 
-    def test_patient_ref_remains_null_for_cts_and_fms(self):
+    def test_fms_new_t2dm_registration_requires_valid_baseline_hba1c(self):
+        for hba1c in ('', '0'):
+            with self.subTest(hba1c=hba1c):
+                response = self._post_fms(hba1c_percent=hba1c)
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(
+                    ProcedureLog.objects.filter(officer=self.user).exists()
+                )
+
+        response = self._post_fms(
+            procedure_name='Hypertension', hba1c_percent='',
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            ProcedureLog.objects.filter(
+                officer=self.user, procedure_name='Hypertension',
+            ).exists()
+        )
+
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        self.assertEqual(page.status_code, 200)
+        html = page.content.decode('utf-8')
+        self.assertIn('id="fms_procedure_name"', html)
+        self.assertIn('id="fms_hba1c_required_marker"', html)
+        self.assertIn('hba1cEl.required = !existing && t2dmProgramme', html)
+
+    def test_fms_form_limits_and_invalid_input_leave_no_tickets(self):
+        for field, value in [('procedure_date', '2026-02-30'), ('procedure_name', ''),
+                             ('procedure_date', '2026-10-10x'), ('hba1c_percent', '7.23'),
+                             ('serum_creatinine', '88.5'), ('egfr', '12.34'),
+                             ('facility', ''), ('bp', ''), ('fundus_date', 'bad'),
+                             ('hba1c_percent', 'nan'), ('hba1c_percent', '-1'),
+                             ('ldl_mmol_l', '-1'), ('egfr', '201'), ('serum_creatinine', '9')]:
+            with self.subTest(field=field, value=value):
+                self._post_fms(**{field: value})
+                self.assertFalse(ProcedureLog.objects.exists())
+                self.assertFalse(DocumentationLog.objects.exists())
+
+    def test_fms_patient_search_followup_history_and_signoff(self):
+        data = dict(patient_id='RN-202601', patient_nric='DEMOONLYCASE1',
+                    score='', target='', hba1c_percent='12')
+        self._post_fms(**data)
+        first = ProcedureLog.objects.get()
+        ticket = first.doc_logs.get()
+        self.assertFalse(ticket.is_completed)
+        self.assertIsNone(first.target_achieved)
+        url = '/staff/?section=Clinical&tab=delivery'
+        page = self.client.get(url, {'patient_q': 'RN202601', 'section': 'Clinical'})
+        self.assertEqual(page.context['selected_patient']['visit_count'], 1)
+        self._post_fms(**dict(data, patient_id=ticket.patient_id, procedure_date='2026-10-22',
+                              hba1c_percent='9', is_followup_visit='1'))
+        self._post_fms(**dict(data, procedure_date='2026-10-23', hba1c_percent='10.5'))
+        page = self.client.get(url)
+        history = page.context['procedure_logs']
+        self.assertEqual([p.hba1c_percent for p in history], [10.5, 9, 12])
+        self.assertEqual(page.context['patient_total_count'], 1)
+        self.assertEqual(page.context['selected_patient']['latest_hba1c_display'], '10.5%')
+        self.assertEqual({p.doc_logs.get().patient_id for p in history}, {ticket.patient_id})
+        self.assertEqual(_kkm_hba1c_result(self.user, date(2026, 10, 23))['numerator'], 1)
+        # Repeated POST is a separate encounter, with one ticket per encounter.
+        self._post_fms(**data)
+        self.assertEqual(ProcedureLog.objects.count(), 4)
+        self.assertEqual(DocumentationLog.objects.count(), 4)
+        sign = dict(form_type='sign_ot_note', doc_id=ticket.pk)
+        self.client.post(url, sign)
+        ticket.refresh_from_db()
+        self.assertTrue(ticket.is_completed and ticket.is_ontime)
+        self.assertEqual(self.client.session['policy_audit_trigger']['doc_id'], ticket.pk)
+        completed = ticket.completed_at
+        self.client.post(url, sign)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.completed_at, completed)
+
+    def test_fms_exact_reference_and_owner(self):
+        self._post_fms(patient_id='RN-1234', patient_nric='DEMOONLYCASE1')
+        first = ProcedureLog.objects.get()
+        ticket = first.doc_logs.get()
+        self._post_fms(patient_id='RN-1234', patient_nric='DEMOONLYCASE2')
+        self.assertEqual(ProcedureLog.objects.count(), 1)
+        self._post_fms(patient_id='RN-123', patient_nric='DEMOONLYCASE2')
+        self.assertEqual(ProcedureLog.objects.values('patient_ref').distinct().count(), 2)
+        other = User.objects.create_user('other_fms')
+        UserProfile.objects.create(user=other, role='STAFF', department='FMS')
+        self.client.force_login(other)
+        url = '/staff/?section=Clinical'
+        self.client.post(url, dict(form_type='sign_ot_note', doc_id=ticket.pk))
+        ticket.refresh_from_db()
+        self.assertFalse(ticket.is_completed)
+        self._post_fms(patient_id='RN-1234', patient_nric='DEMOONLYCASE1', target='')
+        self.assertIsNone(other.procedure_logs.get().target_achieved)
+        self.assertEqual(self.client.get(url).context['selected_patient']['visit_count'], 1)
+
+    def test_patient_ref_remains_null_for_cts_and_follows_nric_for_fms(self):
         self._post_cts()
         self._post_fms()
 
         self.assertEqual(ProcedureLog.objects.count(), 2)
-        self.assertEqual(
-            ProcedureLog.objects.filter(
+        self.assertIsNone(
+            ProcedureLog.objects.get(
                 officer=self.user,
-                patient_ref__isnull=True,
-            ).count(),
-            2,
+                clinical_domain='CTS',
+            ).patient_ref
         )
+        self.assertEqual(
+            ProcedureLog.objects.get(
+                officer=self.user,
+                clinical_domain='FMS',
+            ).patient_ref,
+            hash_patient_ref('DEMOONLYCASE1'),
+        )
+
+    def test_fms_requires_nric_and_allows_optional_mrn(self):
+        response = self._post_fms(patient_nric='')
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(ProcedureLog.objects.exists())
+        self.assertFalse(DocumentationLog.objects.exists())
+
+        response = self._post_fms(patient_nric='680718012337', patient_id='')
+        self.assertEqual(response.status_code, 302)
+        log = ProcedureLog.objects.get()
+        ticket = log.doc_logs.get()
+        self.assertEqual(log.patient_ref, hash_patient_ref('680718012337'))
+        self.assertEqual(ticket.patient_id, hash_patient_ref('680718012337'))
+
+        # Follow-up with NRIC only reuses the same identity.
+        response = self._post_fms(
+            patient_nric='680718-01-2337', patient_id='',
+            procedure_date='2026-10-22', is_followup_visit='1',
+            hba1c_percent='8.5', target='No',
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ProcedureLog.objects.count(), 2)
+        self.assertEqual(
+            ProcedureLog.objects.values('patient_ref').distinct().count(), 1,
+        )
+        self.assertEqual(DocumentationLog.objects.count(), 2)
+        self.assertEqual(
+            DocumentationLog.objects.values('patient_id').distinct().count(), 1,
+        )
+
+    def test_fms_optional_mrn_links_followup_and_rejects_conflict(self):
+        self._post_fms(patient_nric='680718-01-2337', patient_id='RN-9001')
+        first = ProcedureLog.objects.get()
+        first_ticket = first.doc_logs.get()
+        self.assertEqual(first.patient_ref, hash_patient_ref('680718-01-2337'))
+        self.assertEqual(first_ticket.patient_id, hash_patient_ref('RN-9001'))
+
+        # Follow-up by NRIC without MRN.
+        self._post_fms(
+            patient_nric='680718-01-2337', patient_id='',
+            procedure_date='2026-10-22', hba1c_percent='9', target='No',
+        )
+        # Follow-up by MRN plus matching NRIC.
+        self._post_fms(
+            patient_nric='680718-01-2337', patient_id='RN-9001',
+            procedure_date='2026-10-23', hba1c_percent='8', target='No',
+        )
+        self.assertEqual(ProcedureLog.objects.count(), 3)
+        self.assertEqual(
+            ProcedureLog.objects.values('patient_ref').distinct().count(), 1,
+        )
+
+        # Same MRN with a different NRIC must not merge identities.
+        self._post_fms(
+            patient_nric='700101-01-5555', patient_id='RN-9001',
+            procedure_date='2026-10-24', hba1c_percent='8', target='No',
+        )
+        self.assertEqual(ProcedureLog.objects.count(), 3)
+
+        # Same NRIC with a new MRN remains one patient identity.
+        self._post_fms(
+            patient_nric='680718-01-2337', patient_id='RN-9002',
+            procedure_date='2026-10-25', hba1c_percent='8', target='No',
+        )
+        self.assertEqual(ProcedureLog.objects.count(), 4)
+        self.assertEqual(
+            ProcedureLog.objects.values('patient_ref').distinct().count(), 1,
+        )
+
+    def test_fms_ccms_and_tpc_are_not_silently_discarded(self):
+        for field in ('patient_ccms_id', 'patient_tpc_id'):
+            with self.subTest(field=field):
+                response = self._post_fms(**{field: 'ID-001234'})
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(ProcedureLog.objects.exists())
+                self.assertFalse(DocumentationLog.objects.exists())
+
+    def test_fms_section1_refinements_present(self):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html = page.content.decode('utf-8')
+        self.assertIn(
+            'Clinical exclusion reminder: Bedridden, psychiatric and frail '
+            'patients may require individual clinical assessment and '
+            'justification before KPI inclusion.',
+            html,
+        )
+        self.assertIn('id="fms_ccms_id" name="patient_ccms_id"', html)
+        self.assertIn('id="fms_tpc_id" name="patient_tpc_id"', html)
+        mrn_input = re.search(
+            r'<input type="text" id="fms_mrn_input" name="patient_id"[^>]*>',
+            html,
+        )
+        self.assertIsNotNone(mrn_input)
+        self.assertNotIn('required', mrn_input.group(0))
+        self.assertRegex(
+            html,
+            r'id="fms_age" name="patient_age" disabled tabindex="-1"',
+        )
+        self.assertRegex(
+            html,
+            r'id="fms_age_group" name="patient_age_group" disabled tabindex="-1"',
+        )
+        self.assertIn('function isValidFmsNricDate', html)
+        self.assertIn('function clearFmsAutoAge', html)
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html_bm = page_bm.content.decode('utf-8')
+        self.assertIn('Peringatan pengecualian klinikal:', html_bm)
+        self.assertIn('ID CCMS', html_bm)
+        self.assertIn('Nama Penuh Pesakit', html_bm)
+
+    def test_fms_anthropometry_refinement_present(self):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html = page.content.decode('utf-8')
+
+        self.assertNotIn('📐', html)
+        self.assertIn('Anthropometry & Vital Signs', html)
+        self.assertRegex(html, r'id="fms_height" name="height_cm"[^>]*min="50"[^>]*max="250"')
+        self.assertRegex(html, r'id="fms_weight" name="weight_kg"[^>]*min="20"[^>]*max="300"')
+
+        waist = re.search(
+            r'<input type="number" id="fms_waist" name="waist_circumference_cm"[^>]*>',
+            html,
+        )
+        self.assertIsNotNone(waist)
+        self.assertIn('min="0.1"', waist.group(0))
+        self.assertIn('step="0.1"', waist.group(0))
+        self.assertNotIn('required', waist.group(0))
+
+        bmi = re.search(
+            r'<input type="text" id="fms_bmi_display" name="calculated_bmi"[^>]*>',
+            html,
+        )
+        self.assertIsNotNone(bmi)
+        self.assertIn('disabled tabindex="-1" aria-disabled="true"', bmi.group(0))
+        self.assertNotIn('readonly', bmi.group(0))
+
+        classification = re.search(
+            r'<input type="text" id="fms_bmi_classification" name="bmi_classification"[^>]*>',
+            html,
+        )
+        self.assertIsNotNone(classification)
+        self.assertIn('disabled tabindex="-1" aria-disabled="true"', classification.group(0))
+        self.assertIn('BMI Classification (Adult)', html)
+        self.assertIn('Waist Circumference (cm)', html)
+
+        for threshold in (
+            'bmi < 18.5',
+            'bmi < 23.0',
+            'bmi < 27.5',
+            'bmi < 32.5',
+            'bmi < 37.5',
+        ):
+            self.assertIn(threshold, html)
+        self.assertIn('function classifyFmsAdultBMI', html)
+        self.assertIn('var displayBmi = rawBmi.toFixed(1);', html)
+        self.assertIn('else if (age < 18)', html)
+        self.assertIn('Obesity Class III', html)
+        self.assertIn('Obesity (BMI > 27.5)', html)
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html_bm = page_bm.content.decode('utf-8')
+        self.assertIn('Lilitan Pinggang', html_bm)
+        self.assertIn('Klasifikasi BMI (Dewasa)', html_bm)
+        self.assertIn('Berlebihan Berat Badan', html_bm)
+        self.assertIn('Obesiti Kelas III', html_bm)
+        self.assertIn('Tidak berkenaan (bawah 18)', html_bm)
+
+
+    def test_fms_sections_1_to_3_refinement_present(self):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html = page.content.decode('utf-8')
+
+        self.assertIn('Anthropometry & Vital Signs', html)
+        self.assertEqual(html.count('name="bp"'), 1)
+        self.assertRegex(
+            html,
+            r'<input type="text" id="fms_bp_input" name="bp"[^>]*required',
+        )
+        pulse = re.search(
+            r'<input type="number" id="fms_pulse_rate" name="pulse_rate"[^>]*>',
+            html,
+        )
+        self.assertIsNotNone(pulse)
+        self.assertIn('min="1"', pulse.group(0))
+        self.assertNotIn('required', pulse.group(0))
+        self.assertIn('.fms-derived-input { width: 100%; padding: 10px; background: #faf8ff;', html)
+        self.assertNotIn('fms-bmi-class--', html)
+
+        self.assertIn('SECTION 2 : COMORBIDITIES & CLINICAL EXCLUSION', html)
+        self.assertIn(
+            'Clinical exclusions require individual assessment. Selecting a '
+            'comorbidity does not automatically establish KPI exclusion.',
+            html,
+        )
+        for label in (
+            'Hypertension', 'Coronary Heart Disease (CHD / IHD)',
+            'Peripheral Vascular Disease (PVD)', 'History of CVA / Stroke',
+            'Chronic Kidney Disease (CKD)', 'Severe Mental Illness',
+            'Palliative Care', 'Other Comorbidities', 'Stable Angina',
+            'Unstable Angina', 'Previous STEMI', 'Previous NSTEMI',
+            'Previous PCI / Stent', 'Previous CABG', 'Other CHD',
+            'Peripheral Arterial Disease (PAD)', 'Intermittent Claudication',
+            'Chronic Limb-Threatening Ischaemia',
+            'Previous Peripheral Revascularisation',
+            'Vascular-related Amputation', 'Other PVD',
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, html)
+        self.assertIn('id="fms_chd_details" class="fms-comorbid-sub" hidden', html)
+        self.assertIn('id="fms_pvd_details" class="fms-comorbid-sub" hidden', html)
+        for field in (
+            'chd_subtypes', 'chd_other_specify', 'pvd_subtypes',
+            'pvd_other_specify', 'comorbidities_other_specify',
+        ):
+            self.assertIn(f'name="{field}"', html)
+        self.assertIn('Lifestyle Risk Factors', html)
+        self.assertIn('name="comorbidities" value="Active Smoker"', html)
+        self.assertIn('name="comorbidities" value="Obesity (BMI > 27.5)"', html)
+        self.assertIn('function syncFmsComorbidSections', html)
+        self.assertIn('function syncFmsComorbidityNone', html)
+
+        self.assertIn('SECTION 3 : CHRONIC DISEASE & DIABETES DIAGNOSIS', html)
+        self.assertNotIn('Date of 1st DM Diagnosis', html)
+        self.assertNotIn('name="dm_diagnosis_date"', html)
+        self.assertIn('Year of DM Diagnosis (YYYY)', html)
+        self.assertIn('id="fms_dm_diag_year" name="dm_diagnosis_year"', html)
+        self.assertIn('id="fms_dm_type_display" name="dm_type_display"', html)
+        self.assertIn('type="hidden" id="fms_dm_type" name="dm_type"', html)
+        for field_id in ('fms_dm_diag_age', 'fms_dm_type_display'):
+            field = re.search(rf'<input type="text" id="{field_id}"[^>]*>', html)
+            self.assertIsNotNone(field)
+            self.assertIn('disabled tabindex="-1" aria-disabled="true"', field.group(0))
+            self.assertIn('class="fms-derived-input"', field.group(0))
+        duration = re.search(
+            r'<select id="fms_dm_duration" name="duration_illness"[^>]*>', html,
+        )
+        self.assertIsNotNone(duration)
+        self.assertIn('onchange="markFmsDMYearManual()"', duration.group(0))
+        self.assertIn('id="fms_dm_duration_note"', html)
+        self.assertNotIn('fms_dm_duration_class', html)
+        for value in (
+            'Newly Diagnosed (<1 Year)', '1–5 Years',
+            'More than 5–10 Years', 'More than 10 Years',
+        ):
+            with self.subTest(duration_value=value):
+                self.assertIn(f'value="{value}"', html)
+        for label in (
+            'Age at Diagnosis (Approx.)', 'Diabetes Type (Auto)',
+            'Duration of Illness', 'Newly Diagnosed (<1 Year)',
+                '1–5 Years', 'More than 5–10 Years', 'More than 10 Years',
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, html)
+        self.assertIn('function syncFmsDmType', html)
+        self.assertIn('function calculateFmsDMYear', html)
+        self.assertIn('function classifyFmsDuration', html)
+        self.assertIn('function markFmsDMYearManual', html)
+        self.assertIn('diagYear >= birthYear && diagYear <= encounterYear', html)
+        self.assertIn('SECTION 4 : CORE LABORATORY PROFILE', html)
+        self.assertIn('SECTION 5 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE (NDR)', html)
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html_bm = page_bm.content.decode('utf-8')
+        for label in (
+            'Antropometri & Tanda Vital', 'Tekanan Darah (mmHg)',
+            'Kadar Nadi (bpm)', 'SEKSYEN 2 : KOMORBIDITI & PENGECUALIAN KLINIKAL',
+            'Tahun Diagnosis DM (YYYY)', 'Umur Semasa Diagnosis (Anggaran)',
+            'Jenis Diabetes (Auto)', 'Tempoh Penyakit',
+            'Baru Didiagnosis (<1 Tahun)', 'Lebih 5–10 Tahun',
+            'Lebih 10 Tahun', 'SEKSYEN 4 : PROFIL MAKMAL TERAS',
+        ):
+            with self.subTest(label_bm=label):
+                self.assertIn(label, html_bm)
+
+    def test_fms_lifestyle_and_renal_refinement_present(self):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html = page.content.decode('utf-8')
+
+        self.assertIn('Lifestyle Risk Factors', html)
+        self.assertNotIn('(Temporary placement)', html)
+        for label in (
+            'Smoking History', 'Smoking Status', 'Never smoker',
+            'Current smoker', 'Former smoker', 'Not assessed',
+            'Cigarettes per day', 'Years smoked', 'Calculated Pack Years',
+            'Alcohol Consumption', 'Alcohol Status', 'Never drinker',
+            'Current drinker', 'Former drinker',
+            'Standard drinks per drinking day',
+            'Drinking days per week (0–7)',
+            'Duration of consumption (years)',
+            'Average standard drinks per week',
+            'Physical Activity', 'Sedentary lifestyle',
+            'Light physical activity', 'Moderate physical activity',
+            'Vigorous physical activity',
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, html)
+        self.assertIn('1 standard drink = 10 g of pure alcohol', html)
+        self.assertIn('(Cigarettes per day ÷ 20) × Years smoked', html)
+        self.assertIn(
+            'id="fms_obesity_hidden" name="comorbidities" '
+            'value="Obesity (BMI > 27.5)" hidden disabled', html,
+        )
+        self.assertIn(
+            'id="fms_active_smoker_hidden" name="comorbidities" '
+            'value="Active Smoker" hidden disabled', html,
+        )
+        self.assertIn('function syncFmsLifestyleSections', html)
+        self.assertIn('function calculateFmsPackYears', html)
+        self.assertIn('function calculateFmsAlcoholWeek', html)
+        for field_id in ('fms_pack_years', 'fms_alcohol_week'):
+            field = re.search(rf'<input type="text" id="{field_id}"[^>]*>', html)
+            self.assertIsNotNone(field)
+            self.assertIn('disabled tabindex="-1" aria-disabled="true"', field.group(0))
+            self.assertIn('class="fms-derived-input"', field.group(0))
+
+        self.assertIn('SECTION 4 : CORE LABORATORY PROFILE', html)
+        fms_form = html.split('<div id="form-fms"', 1)[1].split('</form>', 1)[0]
+        for emoji in ('🧪', '👁️', '🦶', '🫀', '🩺', '📌'):
+            with self.subTest(emoji=emoji):
+                self.assertNotIn(emoji, fms_form)
+        for label in (
+            'Renal Profile & CKD Staging', 'eGFR Category (Auto)',
+            'An isolated eGFR result does not automatically establish a CKD diagnosis.',
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, html)
+        self.assertIn('function calculateFmsCKD', html)
+        self.assertIn('egfr >= 90', html)
+        self.assertIn('egfr >= 45', html)
+        self.assertIn('egfr >= 15', html)
+        self.assertIn("category = 'G3a'", html)
+        self.assertIn("category = 'G5'", html)
+        self.assertNotIn('ckdCheckbox', html)
+
+    def test_fms_urine_and_liver_refinement_present(self):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html = page.content.decode('utf-8')
+
+        for label in (
+            'Urine Albumin & Protein Assessment',
+            'UACR — Urine Albumin-to-Creatinine Ratio',
+            'UPCR — Urine Protein-to-Creatinine Ratio',
+            'Urine Dipstick (Protein)', 'Not Done',
+            'UACR Classification', 'UPCR Classification',
+            'A1: Normal to mildly increased', 'A2 / Microalbuminuria',
+            'A3 / Macroalbuminuria', 'Moderately increased proteinuria',
+            'Severely increased proteinuria',
+            'Liver Profile & Fibrosis Assessment', 'ALT (U/L)', 'AST (U/L)',
+            'Platelet Count (×10⁹/L)', 'Calculated FIB-4',
+            'Fibrosis Risk Classification', 'Low Risk',
+            'Intermediate Risk', 'High Risk',
+            'FIB-4 estimates advanced fibrosis risk',
+            'not routinely validated for patients below 35 years',
+        ):
+            with self.subTest(label=label):
+                self.assertIn(label, html)
+        self.assertIn('name="urine_investigations" value="UACR"', html)
+        self.assertIn('name="urine_investigations" value="UPCR"', html)
+        self.assertIn('name="urine_investigations" value="Not Done" checked', html)
+        self.assertIn('id="fms_uacr_unit" name="uacr_unit"', html)
+        self.assertIn('id="fms_upcr_unit" name="upcr_unit"', html)
+        self.assertIn('id="fms_dipstick_result" name="urine_dipstick_protein"', html)
+        self.assertNotIn('name="urine_microalbumin"', html)
+        self.assertIn('function calculateFmsUacr', html)
+        self.assertIn('function calculateFmsUpcr', html)
+        self.assertIn('function calculateFmsFib4', html)
+        self.assertIn('function syncFmsUrineExclusive', html)
+        for threshold in (
+            'value < 3', 'value <= 30', 'value < 30', 'value <= 300',
+            'value < 15', 'value <= 50', 'value < 150', 'value <= 500',
+        ):
+            with self.subTest(threshold=threshold):
+                self.assertIn(threshold, html)
+        self.assertIn('Math.sqrt(alt)', html)
+        self.assertIn('fib4 < 1.3', html)
+        self.assertIn('fib4 < 2.0', html)
+        self.assertIn('fib4 <= 2.67', html)
+        for field_id in (
+            'fms_ckd_display', 'fms_uacr_class', 'fms_upcr_class',
+            'fms_fib4', 'fms_fib4_class',
+        ):
+            field = re.search(rf'<input type="text" id="{field_id}"[^>]*>', html)
+            self.assertIsNotNone(field)
+            self.assertIn('disabled tabindex="-1" aria-disabled="true"', field.group(0))
+            self.assertIn('class="fms-derived-input"', field.group(0))
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html_bm = page_bm.content.decode('utf-8')
+        for label in (
+            'Faktor Risiko Gaya Hidup', 'Sejarah Merokok',
+            'Tahun Pek Dikira', 'Pengambilan Alkohol',
+            'Purata minuman standard seminggu', 'Aktiviti Fizikal',
+            'Penilaian Albumin & Protein Air Kencing',
+            'Profil Hati & Penilaian Fibrosis', 'FIB-4 Dikira',
+            'Klasifikasi Risiko Fibrosis', 'Risiko Pertengahan',
+        ):
+            with self.subTest(label_bm=label):
+                self.assertIn(label, html_bm)
+
+    def test_fms_section5_refinement_present(self):
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        page = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html = page.content.decode('utf-8')
+
+        self.assertIn(
+            'SECTION 5 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE (NDR)',
+            html,
+        )
+        self.assertIn(
+            'If an assessment has not been performed in the past 12 months, '
+            'review and repeat the relevant assessment as clinically indicated.',
+            html,
+        )
+        self.assertIn('role="note" class="fms-section5-reminder"', html)
+        for heading in (
+            'Eye Assessment (Fundus & Vision)',
+            'Cardiovascular & Chest Imaging',
+            'Specialty Screenings',
+        ):
+            with self.subTest(heading=heading):
+                self.assertIn(heading, html)
+        for removed in (
+            'Diabetic Foot Examination',
+            'Specialty Screenings & Dietitian',
+            'Fatty Liver (Ultrasound)',
+            'Date of Ultrasound',
+            'name="fatty_liver"',
+            'name="fatty_liver_date"',
+        ):
+            with self.subTest(removed=removed):
+                self.assertNotIn(removed, html)
+
+        self.assertIn('class="fms-section5-grid"', html)
+        self.assertIn('class="fms-section5-card fms-section5-specialty"', html)
+        self.assertIn('class="fms-section5-specialty-grid"', html)
+        self.assertIn('grid-template-columns: repeat(4, minmax(0, 1fr))', html)
+        self.assertIn('@media (max-width: 1180px)', html)
+        self.assertIn('@media (max-width: 900px)', html)
+        for field in (
+            'name="fundus_result"', 'name="fundus_date"',
+            'name="visual_acuity"', 'name="ecg_result"',
+            'name="ecg_date"', 'name="cxr_result"', 'name="cxr_date"',
+            'name="foot_exam_risk"', 'name="foot_exam_date"',
+            'name="ed_screening"', 'name="dietitian_referral_date"',
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(html.count(field), 1)
+        self.assertIn('value="Non-Proliferative Retinopathy"', html)
+        self.assertIn('value="Cataract / Other"', html)
+
+        for select_id in ('fms_ecg_result', 'fms_cxr_result'):
+            select_html = re.search(
+                rf'<select id="{select_id}"[^>]*>(.*?)</select>', html, re.S,
+            )
+            self.assertIsNotNone(select_html)
+            options = select_html.group(1)
+            self.assertIn('<option value="" selected>', options)
+            self.assertIn('value="Normal"', options)
+            self.assertIn('value="Abnormal"', options)
+            for legacy in (
+                'LVH / Ischaemia', 'Old Myocardial Infarction', 'Arrhythmia',
+                'Cardiomegaly', 'Pulmonary Congestion',
+                'Infection / Consolidation',
+            ):
+                with self.subTest(select=select_id, legacy=legacy):
+                    self.assertNotIn(legacy, options)
+
+        foot_html = re.search(
+            r'<select id="fms_foot_exam_risk"[^>]*>(.*?)</select>', html, re.S,
+        )
+        self.assertIsNotNone(foot_html)
+        for value in (
+            'Not Assessed', 'Low Risk', 'Moderate Risk',
+            'High Risk', 'Active Foot Problem',
+        ):
+            with self.subTest(foot=value):
+                self.assertIn(f'value="{value}"', foot_html.group(1))
+        self.assertIn('value="Not Assessed" selected', foot_html.group(1))
+
+        ed_html = re.search(
+            r'<select id="fms_ed_screening"[^>]*>(.*?)</select>', html, re.S,
+        )
+        self.assertIsNotNone(ed_html)
+        for value in ('Not Assessed', 'No', 'Yes', 'Not Applicable'):
+            with self.subTest(ed=value):
+                self.assertIn(f'value="{value}"', ed_html.group(1))
+        self.assertIn('value="Not Assessed" selected', ed_html.group(1))
+        hidden_ed = re.search(
+            r'<input type="hidden" id="fms_ed_screening_hidden"[^>]*>', html,
+        )
+        self.assertIsNotNone(hidden_ed)
+        self.assertIn('disabled', hidden_ed.group(0))
+        self.assertNotIn('name="ed_screening"', hidden_ed.group(0))
+        for js_func in (
+            'function syncFmsEdScreening',
+            'function resetFmsEdScreening',
+            'function initFmsSection5Controls',
+        ):
+            with self.subTest(js_func=js_func):
+                self.assertIn(js_func, html)
+
+        section5 = html.split(
+            'SECTION 5 : ANNUAL COMPLICATION SCREENING & ORGAN DAMAGE (NDR)', 1,
+        )[1].split('id="fmsBaselineNoticeBox"', 1)[0]
+        ids = re.findall(r'\bid="([^"]+)"', section5)
+        self.assertEqual(len(ids), len(set(ids)))
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(reverse('staff_dashboard') + '?section=Clinical')
+        html_bm = page_bm.content.decode('utf-8')
+        for label in (
+            'SEKSYEN 5 : SARINGAN KOMPLIKASI TAHUNAN & KEROSAKAN ORGAN (NDR)',
+            'Jika sesuatu pemeriksaan belum dilakukan dalam tempoh 12 bulan '
+            'yang lalu, sila semak dan ulangi pemeriksaan berkaitan mengikut '
+            'keperluan klinikal.',
+            'Saringan Kepakaran', 'Pilih keputusan', 'Tidak Normal',
+            'Stratifikasi Risiko Kaki', 'Belum Dinilai', 'Risiko Rendah',
+            'Risiko Sederhana', 'Risiko Tinggi', 'Masalah Kaki Aktif',
+            'Disfungsi Erektil (ED)', 'Tidak', 'Ya', 'Tidak Berkenaan',
+            'Tarikh Rujukan Dietitian',
+        ):
+            with self.subTest(label_bm=label):
+                self.assertIn(label, html_bm)
+
+    def test_fms_section5_submission_and_legacy_data_preserved(self):
+        response = self._post_fms(
+            visual_acuity='6/9', fundus_result='Cataract / Other',
+            fundus_date='2026-10-20', ecg_result='', cxr_result='',
+            foot_exam_risk='Not Assessed', foot_exam_date='2026-10-21',
+            ed_screening='Not Assessed',
+            dietitian_referral_date='2026-10-22',
+        )
+        self.assertEqual(response.status_code, 302)
+        log = ProcedureLog.objects.get(officer=self.user)
+        self.assertEqual(log.visual_acuity, '6/9')
+        self.assertEqual(log.fundus_result, 'Cataract / Other')
+        self.assertEqual(log.fundus_date, date(2026, 10, 20))
+        self.assertIsNone(log.ecg_result)
+        self.assertIsNone(log.cxr_result)
+        self.assertEqual(log.foot_exam_risk, 'Not Assessed')
+        self.assertEqual(log.foot_exam_date, date(2026, 10, 21))
+        self.assertEqual(log.ed_screening, 'Not Assessed')
+        self.assertEqual(log.dietitian_referral_date, date(2026, 10, 22))
+        self.assertIsNone(log.fatty_liver)
+        self.assertIsNone(log.fatty_liver_date)
+
+        ProcedureLog.objects.all().delete()
+        response = self._post_fms(
+            ecg_result='Abnormal', ecg_date='2026-10-23',
+            cxr_result='Abnormal', cxr_date='2026-10-24',
+            foot_exam_risk='Active Foot Problem',
+            foot_exam_date='2026-10-25',
+            ed_screening='Not Applicable',
+        )
+        self.assertEqual(response.status_code, 302)
+        log = ProcedureLog.objects.get(officer=self.user)
+        self.assertEqual(log.ecg_result, 'Abnormal')
+        self.assertEqual(log.ecg_date, date(2026, 10, 23))
+        self.assertEqual(log.cxr_result, 'Abnormal')
+        self.assertEqual(log.cxr_date, date(2026, 10, 24))
+        self.assertEqual(log.foot_exam_risk, 'Active Foot Problem')
+        self.assertEqual(log.foot_exam_date, date(2026, 10, 25))
+        self.assertEqual(log.ed_screening, 'Not Applicable')
+
+        ProcedureLog.objects.all().delete()
+        first_response = self._post_fms(
+            fatty_liver='Grade 2 (Moderate)',
+            fatty_liver_date='2026-01-15',
+            foot_exam_risk='Normal / Low Risk',
+            ed_screening='Optimal',
+            ecg_result='LVH / Ischaemia',
+            cxr_result='Cardiomegaly',
+        )
+        self.assertEqual(first_response.status_code, 302)
+        historical = ProcedureLog.objects.order_by('id').first()
+        historical_id = historical.id
+        second_response = self._post_fms(ecg_result='', cxr_result='')
+        self.assertEqual(second_response.status_code, 302)
+        historical.refresh_from_db()
+        self.assertEqual(historical.fatty_liver, 'Grade 2 (Moderate)')
+        self.assertEqual(historical.fatty_liver_date, date(2026, 1, 15))
+        self.assertEqual(historical.foot_exam_risk, 'Normal / Low Risk')
+        self.assertEqual(historical.ed_screening, 'Optimal')
+        self.assertEqual(historical.ecg_result, 'LVH / Ischaemia')
+        self.assertEqual(historical.cxr_result, 'Cardiomegaly')
+        latest = ProcedureLog.objects.order_by('-id').first()
+        self.assertNotEqual(latest.id, historical_id)
+        self.assertIsNone(latest.fatty_liver)
+        self.assertIsNone(latest.fatty_liver_date)
+        self.assertIsNone(latest.ecg_result)
+        self.assertIsNone(latest.cxr_result)
+
+    def test_fms_duration_illness_accepts_new_and_legacy_labels(self):
+        response = self._post_fms(duration_illness='More than 10 Years')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            ProcedureLog.objects.get(officer=self.user).duration_illness,
+            'More than 10 Years',
+        )
+        ProcedureLog.objects.all().delete()
+        response = self._post_fms(duration_illness='> 5 Years')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            ProcedureLog.objects.get(officer=self.user).duration_illness,
+            '> 5 Years',
+        )
+
+    def test_draft_buttons_are_disabled_placeholders(self):
+        session = self.client.session
+        session['language'] = 'en'
+        session.save()
+        url = reverse('staff_dashboard') + '?section=Clinical'
+
+        cts_html = self.client.get(url).content.decode('utf-8')
+        self.assertNotIn('>Save Draft<', cts_html)
+        self.assertIn('Draft unavailable', cts_html)
+
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        fms_html = self.client.get(url).content.decode('utf-8')
+        self.assertNotIn('>Save Draft<', fms_html)
+        self.assertIn('Draft unavailable', fms_html)
+
+    def test_rejects_form_for_other_specialty(self):
+        url = reverse('staff_dashboard') + '?section=Clinical'
+        self.client.post(url, self._fms_data())
+        self.assertFalse(ProcedureLog.objects.exists())
+        UserProfile.objects.filter(user=self.user).update(department='FMS')
+        self.client.post(url, self._cts_data())
+        self.assertFalse(ProcedureLog.objects.exists())
 
 class OperationalPersistencePhase2Tests(TestCase):
     def setUp(self):
@@ -3476,8 +4230,140 @@ class KKMHba1cClinicalDeliveryTests(TestCase):
         values.update(overrides)
         return ProcedureLog.objects.create(**values)
 
+    def _not_met_cycle(
+        self, patient_ref, baseline_days_ago=200, followup_days_ago=100,
+    ):
+        self._visit(patient_ref, baseline_days_ago, 12.0)
+        self._visit(patient_ref, followup_days_ago, 11.5)
+
+    def test_first_valid_reading_per_day_controls_cycle_and_cusum(self):
+        start = date(2026, 1, 1)
+        for day, value in [(0, 12), (1, None), (1, 11.5), (1, 7), (184, 11)]:
+            self._visit('D', 0, value, procedure_date=start + timedelta(days=day))
+        due = start + timedelta(days=183)
+        self.assertIsNone(get_fms_clinical_score(self.user, due - timedelta(days=1))['score'])
+        self.assertEqual(get_fms_clinical_score(self.user, due)['score'], 0)
+        result = get_fms_outcome_cusum(self.user, due + timedelta(days=1))
+        self.assertEqual([o['status'] for o in result['observations']], ['NOT_MET'])
+        self.assertEqual(result['pending_cohort'][0]['baseline_date'], due + timedelta(days=1))
+
+    def test_later_t2dm_diagnosis_cannot_create_pre_diagnosis_outcomes(self):
+        for day, value in [(1, 13), (2, 7)]:
+            self._visit('L', 0, value, procedure_date=date(2026, 1, day),
+                        procedure_name='Hypertension', primary_diagnosis='')
+        self._visit('L', 0, 12, procedure_date=date(2026, 2, 1))
+        cutoff = date(2026, 2, 2)
+        self.assertEqual(get_fms_new_patient_registrations(self.user, cutoff)['monthly_count'], 1)
+        self.assertIsNone(get_fms_clinical_score(self.user, cutoff)['score'])
+        self.assertEqual(get_fms_outcome_cusum(self.user, cutoff)['observation_count'], 0)
+
+    def test_year_end_overdue_and_late_target_do_not_create_day_zero_success(self):
+        self._visit('Y', 0, 12, procedure_date=date(2026, 7, 1))
+        self._visit('Y', 0, 7, procedure_date=date(2027, 1, 1))
+        end = get_fms_clinical_score(self.user, date(2026, 12, 31))
+        self.assertEqual(end['counts']['pending'], 1)
+        self.assertIsNone(end['score'])
+        cutoff = date(2027, 1, 1)
+        report = get_fms_clinical_score(self.user, cutoff)
+        self.assertEqual((report['counts']['overdue'], report['denominator'], report['score']), (1, 1, 0))
+        self.assertTrue(self._monitoring('Y', as_of=cutoff)['target_reached'])
+        self.assertEqual(get_fms_outcome_cusum(self.user, cutoff)['observation_count'], 0)
+
+    def test_independent_monthly_and_yearly_cycle_ledger(self):
+        start = date(2026, 1, 1)
+        for ref, readings in {
+            'A': [(0, 13), (0, 13), (1, 12), (184, 7)],
+            'B': [(0, 12), (183, 11.1)],
+            'C': [(0, 12)],
+            'D': [(0, 12), (183, 11)],
+            'E': [(0, 12), (184, 12)],
+            'F': [(0, 11.9), (1, 13)],
+        }.items():
+            for day, value in readings:
+                self._visit(ref, 0, value, procedure_date=start + timedelta(days=day))
+        jan = date(2026, 1, 31)
+        regs = get_fms_new_patient_registrations(self.user, jan)
+        self.assertEqual((regs['monthly_count'], regs['monthly_pct']), (5, 100))
+        with override_settings(HBA1C_KPI_ELIGIBILITY_THRESHOLD=12.5):
+            self.assertEqual(get_fms_new_patient_registrations(self.user, jan)['monthly_count'], 1)
+        cutoff = start + timedelta(days=184)
+        result = get_fms_clinical_score(self.user, cutoff)
+        self.assertEqual(result['counts'], dict(achieved=3, not_met=1, overdue=2,
+                                                completed=6, pending=2))
+        self.assertEqual(result['score'], 50)
+        self.assertEqual(get_module_scores(self.user, as_of=cutoff)['by_key']['clinical_delivery']['score'], 50)
+        cusum = get_fms_outcome_cusum(self.user, cutoff)
+        self.assertEqual([s['is_failure'] for s in cusum['steps']], [False, True, False, False])
+        self.assertAlmostEqual(cusum['cusum_value'], 0.14433705, places=6)
+
+    def test_hod_and_staff_cusum_use_same_scoped_observations(self):
+        from .views import _compute_hba1c_cusum_surveillance
+
+        self._visit('ACH', 200, 13.0)
+        self._visit('ACH', 100, 10.0)      # Achieved cycle.
+        self._visit('FAIL', 200, 12.0)
+        self._visit('FAIL', 100, 11.5)     # Valid follow-up fails by deadline.
+        self._visit('OVD', 200, 12.0)      # Overdue: excluded.
+        self._visit('PND', 10, 12.5)       # Pending: excluded.
+        self._visit('REG', 0, 12.0)        # Registration alone: pending.
+
+        staff = get_fms_outcome_cusum(self.user, as_of=self.today)
+        hod = _compute_hba1c_cusum_surveillance(
+            self.user, 'FMS', 'Demo', as_of=self.today,
+        )
+        for key in (
+            'numerator', 'denominator', 'observation_count',
+            'cusum_value', 'cusum_state', 'historical_alert_count',
+            'historical_peak', 'last_alert_date',
+            'reporting_period_start', 'reporting_period_end',
+            'evaluated_cohort', 'pending_cohort',
+        ):
+            self.assertEqual(hod[key], staff[key], key)
+        self.assertEqual(
+            [item['patient_ref'] for item in staff['observations']],
+            ['ACH', 'FAIL'],
+        )
+        self.assertTrue(staff['observations'][0]['achieved'])
+        self.assertTrue(staff['observations'][1]['is_failure'])
+        self.assertEqual((staff['numerator'], staff['denominator']), (1, 2))
+        self.assertEqual(staff['attainment_rate'], 50.0)
+        self.assertEqual(staff['overdue_count'], 1)
+        # ACH continues monitoring, plus PND and REG.
+        self.assertEqual(staff['pending_count'], 3)
+        self.assertAlmostEqual(staff['cusum_value'], 0.559616, places=5)
+        self.assertEqual(staff['cusum_state'], 'IN_CONTROL')
+        self.assertEqual(staff['historical_alert_count'], 0)
+        self.assertIsNone(staff['last_alert_date'])
+        self.assertEqual(hod['status_text'], 'IN CONTROL')
+
+    def test_fms_dashboard_pending_zero_and_verification_queue(self):
+        hod = User.objects.create_user('cohort_lead')
+        UserProfile.objects.create(user=hod, role='HOD', department='FMS', hod_scope='NATIONAL')
+        self.client.force_login(self.user)
+        for i in range(11):
+            self._visit(f'DEMO{i}', 1, 12)
+        performance = self.client.get('/staff/?section=Performance')
+        clinical = next(m for m in performance.context['module_results']
+                        if m['key'] == 'clinical_delivery')
+        self.assertIsNone(clinical['score'])
+        self.assertEqual(clinical['status_label'], 'Awaiting follow-up')
+        self.client.force_login(hod)
+        url = '/cts-module/?tab=Skills&officer=kkm_fms_doctor'
+        page = self.client.get(url)
+        self.assertContains(page, 'No evaluated cases')
+        self.assertEqual(len(page.context['pending_procedures']), 10)
+        self.assertEqual(page.context['pending_procedure_count'], 11)
+        self._visit('DONE', 200, 12.0)
+        self._visit('DONE', 100, 11.5)   # Completed as Not Met at deadline.
+        page = self.client.get(url)
+        self.assertContains(page, '0.0%')
+        self.assertNotContains(page, 'No evaluated cases')
+        self.assertNotContains(page, '--1.0%')
+        self.assertEqual(page.context['hba1c_cusum_data']['denominator'], 1)
+        self.assertEqual(page.context['hba1c_cusum_data']['observation_count'], 1)
+
     def test_strict_baseline_reduction_is_counted_as_success(self):
-        self._visit('P1', 120, 11.0)
+        self._visit('P1', 120, 12.0)
         self._visit('P1', 30, 9.8)
 
         result = _kkm_hba1c_result(self.user, as_of=self.today)
@@ -3487,8 +4373,9 @@ class KKMHba1cClinicalDeliveryTests(TestCase):
         self.assertEqual(result['score'], 100.0)
         self.assertEqual(
             result['cohort_mode_label'],
-            'Indicator-1 Cohort (Baseline HbA1c > 10.0%)',
+            'Indicator-1 Cohort (Baseline HbA1c >= 12.0%)',
         )
+        self.assertEqual(result['eligibility_threshold'], 12.0)
         self.assertTrue(result['evaluated_cohort'][0]['achieved'])
 
         module = get_module_scores(
@@ -3499,25 +4386,34 @@ class KKMHba1cClinicalDeliveryTests(TestCase):
         self.assertEqual(module['denominator'], 1)
         self.assertIn('KKM Indicator-1', module['source'])
 
-    def test_fallback_uncontrolled_t2dm_cohort_uses_seven_percent_target(self):
+    def test_fallback_cohort_requires_explicit_enable_and_default_off(self):
+        from django.test import override_settings
+
         self._visit('P2', 100, 8.0)
         self._visit('P2', 20, 7.0)
 
         result = _kkm_hba1c_result(self.user, as_of=self.today)
 
+        self.assertEqual(result['denominator'], 0)
+        self.assertIsNone(result['score'])
+        self.assertEqual(result['status'], 'NO_DATA')
+        self.assertIn('>= 12.0%', result['reason'])
+
+        with override_settings(HBA1C_FALLBACK_COHORT_ENABLED=True):
+            fallback = _kkm_hba1c_result(self.user, as_of=self.today)
         self.assertEqual(
-            result['cohort_mode_label'],
+            fallback['cohort_mode_label'],
             'T2DM Uncontrolled Cohort (Baseline HbA1c > 7.0%)',
         )
-        self.assertEqual(result['denominator'], 1)
-        self.assertEqual(result['score'], 100.0)
+        self.assertEqual(fallback['denominator'], 1)
+        self.assertEqual(fallback['score'], 100.0)
         self.assertEqual(
-            result['evaluated_cohort'][0]['status_label'],
+            fallback['evaluated_cohort'][0]['status_label'],
             'Achieved (-1.0%)',
         )
 
     def test_overdue_patient_without_followup_counts_as_failure(self):
-        self._visit('P3', 200, 11.0)
+        self._visit('P3', 200, 12.0)
 
         result = _kkm_hba1c_result(self.user, as_of=self.today)
 
@@ -3530,7 +4426,7 @@ class KKMHba1cClinicalDeliveryTests(TestCase):
         )
 
     def test_followup_outside_183_day_window_counts_as_failure(self):
-        self._visit('P3-LATE', 300, 11.0)
+        self._visit('P3-LATE', 300, 12.0)
         self._visit('P3-LATE', 100, 7.0)
 
         result = _kkm_hba1c_result(self.user, as_of=self.today)
@@ -3547,14 +4443,14 @@ class KKMHba1cClinicalDeliveryTests(TestCase):
         self._visit(
             'P4',
             120,
-            11.0,
+            12.0,
             procedure_name='Type 1 Diabetes Mellitus (T1DM)',
             primary_diagnosis='Type 1 Diabetes Mellitus',
         )
         self._visit(
             'P5',
             120,
-            11.0,
+            12.0,
             primary_diagnosis='Gestational Diabetes Mellitus (GDM)',
         )
 
@@ -3565,6 +4461,836 @@ class KKMHba1cClinicalDeliveryTests(TestCase):
         self.assertIsNone(result['score'])
         self.assertEqual(result['status'], 'NO_DATA')
 
+    def test_hba1c_eligibility_threshold_boundaries(self):
+        # 11.9%: below the default 12.0% threshold, not KPI eligible.
+        self._visit('B119', 100, 11.9)
+        self._visit('B119', 30, 10.0)
+        # 12.0%: exactly at threshold, eligible.
+        self._visit('B120', 100, 12.0)
+        self._visit('B120', 30, 10.9)
+        # 12.1%: above threshold, eligible.
+        self._visit('B121', 100, 12.1)
+        self._visit('B121', 30, 11.0)
+
+        result = _kkm_hba1c_result(self.user, as_of=self.today)
+
+        self.assertEqual(
+            [item['patient_ref'] for item in result['evaluated_cohort']],
+            ['B120', 'B121'],
+        )
+        self.assertEqual(result['denominator'], 2)
+        self.assertEqual(result['numerator'], 2)
+        self.assertEqual(result['score'], 100.0)
+
+    def test_fms_registrations_count_unique_eligible_new_patients_only(self):
+        month_start = self.today.replace(day=1)
+        last_year = self.today.replace(year=self.today.year - 1, month=6, day=15)
+
+        # N1: kira sekali walaupun ada pendua dan susulan.
+        self._visit('N1', 0, 12.5, procedure_date=month_start)
+        self._visit('N1', 0, 12.5, procedure_date=month_start)
+        self._visit('N1', 0, 9.0, procedure_date=month_start)
+        # B119: di bawah ambang; masih boleh mendaftar dan menerima susulan.
+        self._visit('B119', 0, 11.9, procedure_date=month_start)
+        self._visit('B119', 0, 8.0, procedure_date=self.today)
+        # B120/B121: sempadan tepat dan atas ambang layak KPI.
+        self._visit('B120', 0, 12.0, procedure_date=month_start)
+        self._visit('B121', 0, 12.1, procedure_date=month_start)
+        # N4: kohort dikecualikan (T1DM).
+        self._visit(
+            'N4', 0, 12.0, procedure_date=month_start,
+            procedure_name='Type 1 Diabetes Mellitus (T1DM)',
+            primary_diagnosis='Type 1 Diabetes Mellitus',
+        )
+        # N5: CTS bukan domain FMS.
+        self._visit('N5', 0, 12.0, procedure_date=month_start, clinical_domain='CTS')
+        # N6: lawatan pertama tanpa HbA1c; bacaan >=12% kemudian ialah susulan.
+        self._visit('N6', 0, None, procedure_date=month_start)
+        self._visit('N6', 0, 12.5, procedure_date=self.today)
+        # N7: pendaftaran baharu layak dalam bulan semasa.
+        self._visit('N7', 0, 12.4, procedure_date=self.today)
+        # Pesakit tahun lepas kekal untuk susulan tetapi bukan pendaftaran YTD.
+        self._visit('OLD', 0, 12.0, procedure_date=last_year)
+        self._visit('OLD', 0, 9.0, procedure_date=month_start)
+
+        result = get_fms_new_patient_registrations(self.user, as_of=self.today)
+
+        self.assertEqual(result['eligibility_threshold'], 12.0)
+        self.assertEqual(
+            [item['patient_ref'] for item in result['registrations']],
+            ['OLD', 'N1', 'B119', 'B120', 'B121', 'N6', 'N7'],
+        )
+        self.assertEqual(
+            [item['patient_ref'] for item in result['eligible_registrations']],
+            ['OLD', 'N1', 'B120', 'B121', 'N6', 'N7'],
+        )
+        by_ref = {
+            item['patient_ref']: item for item in result['registrations']
+        }
+        self.assertFalse(by_ref['B119']['kpi_eligible'])
+        self.assertTrue(by_ref['N6']['kpi_eligible'])
+        self.assertEqual(by_ref['N6']['registered_on'], self.today)
+        self.assertEqual(by_ref['N6']['baseline_hba1c'], 12.5)
+        self.assertTrue(by_ref['B120']['kpi_eligible'])
+        self.assertEqual(result['target_per_month'], 5)
+        self.assertEqual(result['annual_target'], 60)
+        self.assertEqual(result['monthly_count'], 5)
+        self.assertEqual(result['monthly_registration_count'], 6)
+        self.assertEqual(result['monthly_target'], 5)
+        self.assertEqual(result['monthly_pct'], 100)
+        self.assertEqual(result['ytd_count'], 5)
+        self.assertEqual(result['annual_count'], 5)
+        self.assertEqual(result['ytd_target'], 5 * self.today.month)
+        self.assertEqual(len(result['ytd_months']), self.today.month)
+        self.assertEqual(
+            result['ytd_months'][self.today.month - 1]['count'], 5,
+        )
+        # Pesakit bawah ambang masih boleh mendaftar dan ada susulan, tetapi
+        # tidak masuk kohort KPI.
+        cohort = _kkm_hba1c_result(self.user, as_of=self.today)
+        cohort_refs = {
+            item['patient_ref'] for item in (
+                cohort['evaluated_cohort'] + cohort['pending_cohort']
+            )
+        }
+        self.assertNotIn('B119', cohort_refs)
+        # N6 tiada HbA1c pada lawatan pertama: tidak layak KPI untuk Roadmap,
+        # tetapi kohort outcome kekal menggunakan HbA1c pertama tersedia.
+        self.assertIn('N6', cohort_refs)
+
+    def test_threshold_config_updates_all_consumers_consistently(self):
+        from django.test import override_settings
+        from .views import _compute_hba1c_cusum_surveillance
+
+        self._visit('C-LOWER', 200, 11.9)
+        self._visit('C-LOWER', 100, 10.5)
+        self._visit('C-UPPER', 200, 12.5)
+        self._visit('C-UPPER', 100, 12.0)
+
+        def snapshot():
+            staff = _kkm_hba1c_result(self.user, self.today)
+            hod = _compute_hba1c_cusum_surveillance(self.user, 'FMS', 'Demo')
+            regs = get_fms_new_patient_registrations(self.user, self.today)
+            return staff, hod, regs
+
+        staff, hod, regs = snapshot()
+        self.assertEqual(staff['eligibility_threshold'], 12.0)
+        self.assertEqual(
+            [i['patient_ref'] for i in staff['evaluated_cohort']],
+            ['C-UPPER'],
+        )
+        self.assertEqual((staff['numerator'], staff['denominator']), (0, 1))
+        self.assertEqual((hod['numerator'], hod['denominator']), (0, 1))
+        self.assertEqual(
+            [i['patient_ref'] for i in hod['evaluated_cohort']],
+            ['C-UPPER'],
+        )
+        self.assertEqual(
+            [i['patient_ref'] for i in regs['eligible_registrations']],
+            ['C-UPPER'],
+        )
+
+        with override_settings(HBA1C_KPI_ELIGIBILITY_THRESHOLD=11.0):
+            staff, hod, regs = snapshot()
+        self.assertEqual(staff['eligibility_threshold'], 11.0)
+        self.assertEqual(
+            [i['patient_ref'] for i in staff['evaluated_cohort']],
+            ['C-LOWER', 'C-UPPER'],
+        )
+        self.assertEqual((staff['numerator'], staff['denominator']), (1, 2))
+        self.assertEqual((hod['numerator'], hod['denominator']), (1, 2))
+        self.assertEqual(
+            [i['patient_ref'] for i in hod['evaluated_cohort']],
+            ['C-LOWER', 'C-UPPER'],
+        )
+        self.assertEqual(regs['eligibility_threshold'], 11.0)
+        self.assertEqual(
+            [i['patient_ref'] for i in regs['eligible_registrations']],
+            ['C-LOWER', 'C-UPPER'],
+        )
+
+    def test_new_registration_alone_does_not_create_cusum_observation(self):
+        from .views import _compute_hba1c_cusum_surveillance
+
+        self._visit('NEW1', 0, 12.5, procedure_date=self.today)
+
+        regs = get_fms_new_patient_registrations(self.user, self.today)
+        cohort = _kkm_hba1c_result(self.user, self.today)
+        hod = _compute_hba1c_cusum_surveillance(self.user, 'FMS', 'Demo')
+
+        self.assertEqual(regs['monthly_count'], 1)
+        self.assertEqual(cohort['evaluated_cohort'], [])
+        self.assertEqual(len(cohort['pending_cohort']), 1)
+        self.assertEqual((cohort['numerator'], cohort['denominator']), (0, 0))
+        self.assertIsNone(cohort['score'])
+        self.assertEqual(hod['evaluated_cohort'], [])
+        self.assertEqual(hod['denominator'], 0)
+        self.assertEqual(hod['observation_count'], 0)
+        self.assertEqual(hod['cusum_value'], 0.0)
+        self.assertEqual(hod['status_text'], 'NO EVALUATED COHORT')
+        self.assertIsNone(hod['historical_peak'])
+        self.assertIsNone(hod['last_alert_date'])
+        self.assertEqual(len(hod['pending_cohort']), 1)
+        outcome = get_fms_outcome_cusum(self.user, as_of=self.today)
+        self.assertEqual(outcome['observation_count'], 0)
+        self.assertEqual(outcome['cusum_state'], 'INSUFFICIENT_DATA')
+
+    def _monitoring(self, patient_ref, **kwargs):
+        visits = list(
+            ProcedureLog.objects.filter(
+                patient_ref=patient_ref
+            ).order_by('procedure_date', 'id')
+        )
+        return get_fms_patient_monitoring(visits, **kwargs)
+
+    def test_monitoring_multiple_cycles_and_continuous_monitoring(self):
+        self._visit('MC1', 250, 13.0)
+        self._visit('MC1', 190, 10.0)
+        self._visit('MC1', 130, 8.5)
+        self._visit('MC1', 30, 7.0)
+
+        mid = self._monitoring('MC1', as_of=self.today - timedelta(days=100))
+        self.assertEqual(
+            [c['status'] for c in mid['cycles']],
+            ['ACHIEVED', 'ACHIEVED', 'PENDING'],
+        )
+        self.assertTrue(mid['continuous_monitoring'])
+        self.assertTrue(mid['has_achievement'])
+        self.assertEqual(mid['monitoring_status'], 'CONTINUOUS_MONITORING')
+        self.assertEqual(mid['cycles'][0]['reduction'], 3.0)
+        self.assertEqual(mid['cycles'][1]['reduction'], 1.5)
+
+        final = self._monitoring('MC1', as_of=self.today)
+        self.assertEqual(
+            [c['status'] for c in final['cycles']],
+            ['ACHIEVED', 'ACHIEVED', 'TARGET_REACHED'],
+        )
+        self.assertEqual(final['cycles'][0]['baseline_hba1c'], 13.0)
+        self.assertEqual(final['cycles'][0]['latest_hba1c'], 10.0)
+        self.assertEqual(
+            final['cycles'][0]['deadline_date'],
+            (self.today - timedelta(days=250)) + timedelta(days=183),
+        )
+        self.assertEqual(final['cycles'][1]['baseline_hba1c'], 10.0)
+        self.assertEqual(final['cycles'][1]['baseline_date'],
+                         self.today - timedelta(days=190))
+        self.assertEqual(final['cycles'][2]['baseline_hba1c'], 8.5)
+        self.assertEqual(final['cycles'][2]['latest_hba1c'], 7.0)
+        self.assertTrue(final['cycles'][2]['target_reached'])
+        self.assertEqual(final['cycles'][2]['reduction'], 1.5)
+        self.assertEqual(final['monitoring_status'], 'TARGET_REACHED')
+        self.assertFalse(final['continuous_monitoring'])
+
+    def test_monitoring_exact_seven_percent_target_after_overdue_history(self):
+        # Baseline 12.0 with no follow-up within 183 days -> Overdue.
+        self._visit('T7', 400, 12.0)
+        # First reading after the deadline (day 200) starts a new cycle at 7.8%.
+        self._visit('T7', 200, 7.8)
+        # Exact 7.0% target with only 0.8 pp reduction still counts as target.
+        self._visit('T7', 100, 7.0)
+
+        result = self._monitoring('T7', as_of=self.today)
+        self.assertEqual(
+            [c['status'] for c in result['cycles']],
+            ['OVERDUE', 'TARGET_REACHED'],
+        )
+        self.assertEqual(result['cycles'][0]['baseline_hba1c'], 12.0)
+        self.assertIsNone(result['cycles'][0]['latest_hba1c'])
+        self.assertEqual(
+            result['cycles'][0]['deadline_date'],
+            (self.today - timedelta(days=400)) + timedelta(days=183),
+        )
+        self.assertEqual(result['cycles'][1]['baseline_hba1c'], 7.8)
+        self.assertEqual(result['cycles'][1]['latest_hba1c'], 7.0)
+        self.assertEqual(result['cycles'][1]['reduction'], 0.8)
+        self.assertTrue(result['cycles'][1]['target_reached'])
+        self.assertEqual(result['monitoring_status'], 'TARGET_REACHED')
+        self.assertFalse(result['continuous_monitoring'])
+
+    def test_monitoring_not_met_history_and_day_183_boundary(self):
+        self._visit('OV1', 250, 12.0)
+        self._visit('OV1', 100, 11.5)  # Day 150: invalid target.
+        self._visit('OV1', 30, 9.0)    # After deadline: new cycle baseline.
+
+        deadline_day = self._monitoring(
+            'OV1', as_of=self.today - timedelta(days=67)
+        )
+        self.assertEqual(deadline_day['cycles'][0]['status'], 'NOT_MET')
+        self.assertEqual(deadline_day['cycles'][0]['reduction'], 0.5)
+        self.assertEqual(
+            deadline_day['cycles'][0]['deadline_date'],
+            self.today - timedelta(days=67),
+        )
+
+        failed = self._monitoring(
+            'OV1', as_of=self.today - timedelta(days=66)
+        )
+        self.assertEqual(failed['cycles'][0]['status'], 'NOT_MET')
+        self.assertEqual(failed['cycles'][0]['latest_hba1c'], 11.5)
+        self.assertEqual(failed['monitoring_status'], 'NOT_MET')
+
+        resumed = self._monitoring('OV1', as_of=self.today)
+        self.assertEqual(
+            [c['status'] for c in resumed['cycles']],
+            ['NOT_MET', 'PENDING'],
+        )
+        # Failed cycle outcome is preserved, not erased by the next cycle.
+        self.assertEqual(resumed['cycles'][0]['latest_hba1c'], 11.5)
+        self.assertEqual(resumed['cycles'][1]['baseline_hba1c'], 9.0)
+        self.assertEqual(resumed['cycles'][1]['baseline_date'],
+                         self.today - timedelta(days=30))
+        self.assertEqual(resumed['monitoring_status'], 'PENDING')
+
+    def test_monitoring_cross_year_follow_up_and_no_duplicate_registration(self):
+        baseline_date = date(self.today.year - 1, 12, 20)
+        followup_date = date(self.today.year, 2, 15)
+        later_date = date(self.today.year, 11, 1)
+        self._visit('XY1', 0, 12.5, procedure_date=baseline_date)
+        # Duplicate record on the same baseline date must not double register.
+        self._visit('XY1', 0, 12.4, procedure_date=baseline_date)
+        self._visit('XY1', 0, 11.0, procedure_date=followup_date)
+        self._visit('XY1', 0, 10.0, procedure_date=later_date)
+
+        result = self._monitoring('XY1', as_of=self.today)
+        self.assertEqual(
+            [c['status'] for c in result['cycles']],
+            ['ACHIEVED', 'OVERDUE', 'PENDING'],
+        )
+        self.assertEqual(result['cycles'][0]['baseline_hba1c'], 12.5)
+        self.assertEqual(result['cycles'][0]['baseline_date'], baseline_date)
+        self.assertEqual(result['cycles'][0]['latest_date'], followup_date)
+        self.assertEqual(result['cycles'][1]['baseline_date'], followup_date)
+        self.assertEqual(result['cycles'][2]['baseline_date'], later_date)
+        self.assertTrue(result['continuous_monitoring'])
+        self.assertEqual(result['monitoring_status'], 'CONTINUOUS_MONITORING')
+
+        regs = get_fms_new_patient_registrations(self.user, self.today)
+        self.assertEqual(len(regs['registrations']), 1)
+        self.assertEqual(regs['registrations'][0]['patient_ref'], 'XY1')
+        self.assertEqual(regs['registrations'][0]['registered_on'], baseline_date)
+        self.assertEqual(regs['registrations'][0]['baseline_hba1c'], 12.5)
+        self.assertEqual(regs['monthly_registration_count'], 0)
+        self.assertEqual(regs['monthly_count'], 0)
+        self.assertEqual(regs['ytd_count'], 0)
+
+    def test_monitoring_missing_baseline_duplicates_future_and_threshold(self):
+        self._visit('MISS', 5, None)
+        self._visit('DUP', 10, 12.5)
+        self._visit('DUP', 10, 12.4)   # Same-date duplicate.
+        self._visit('DUP', 5, 11.8)    # Day 5, not yet achieved.
+        self._visit('DUP', -10, 6.0)   # Future record must be ignored.
+        self._visit('FUT', -10, 13.0)  # Future-only baseline.
+        self._visit('LOW', 5, 11.9)    # Below default 12.0% threshold.
+
+        missing = self._monitoring('MISS', as_of=self.today)
+        self.assertEqual(missing['monitoring_status'], 'NO_BASELINE')
+        self.assertFalse(missing['has_baseline'])
+        self.assertEqual(missing['cycles'], [])
+
+        duplicate = self._monitoring('DUP', as_of=self.today)
+        self.assertEqual([c['status'] for c in duplicate['cycles']], ['PENDING'])
+        self.assertEqual(duplicate['cycles'][0]['baseline_hba1c'], 12.5)
+        self.assertEqual(duplicate['cycles'][0]['latest_hba1c'], 11.8)
+        self.assertEqual(duplicate['monitoring_status'], 'PENDING')
+
+        future = self._monitoring('FUT', as_of=self.today)
+        self.assertEqual(future['monitoring_status'], 'NO_BASELINE')
+
+        low = self._monitoring('LOW', as_of=self.today)
+        self.assertEqual(low['monitoring_status'], 'NOT_ELIGIBLE')
+        self.assertFalse(low['eligible'])
+        self.assertEqual(low['cycles'], [])
+
+        regs = get_fms_new_patient_registrations(self.user, self.today)
+        by_ref = {item['patient_ref']: item for item in regs['registrations']}
+        self.assertEqual(len(regs['registrations']), 2)
+        self.assertNotIn('FUT', by_ref)
+        self.assertNotIn('MISS', by_ref)
+        self.assertEqual(
+            [item['patient_ref'] for item in regs['awaiting_baseline']],
+            ['MISS'],
+        )
+        self.assertTrue(by_ref['DUP']['kpi_eligible'])
+        self.assertFalse(by_ref['LOW']['kpi_eligible'])
+
+    def test_patients_ui_displays_monitoring_cycles_en_and_bm(self):
+        self._visit('UIP', 100, 13.0)
+        self._visit('UIP', 30, 10.0)
+        self.client.force_login(self.user)
+        session = self.client.session
+        session['language'] = 'en'
+        session.save()
+        url = '/staff/?section=Clinical&tab=delivery'
+        page = self.client.get(url, {'patient_q': 'UIP', 'section': 'Clinical'})
+        self.assertEqual(page.status_code, 200)
+        monitoring = page.context['selected_patient']['monitoring']
+        self.assertEqual(
+            [c['status'] for c in monitoring['cycles']],
+            ['ACHIEVED', 'PENDING'],
+        )
+        self.assertEqual(monitoring['monitoring_status'], 'CONTINUOUS_MONITORING')
+        self.assertContains(page, 'HbA1c Monitoring Cycles')
+        self.assertContains(page, 'Continuous Monitoring')
+        self.assertContains(page, 'Achieved')
+        self.assertContains(page, 'Deadline')
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(url, {'patient_q': 'UIP', 'section': 'Clinical'})
+        self.assertContains(page_bm, 'Kitaran Pemantauan HbA1c')
+        self.assertContains(page_bm, 'Pemantauan Berterusan')
+        self.assertContains(page_bm, 'Tarikh Akhir')
+
+    def test_clinical_score_mixed_cycles_and_pending_excluded(self):
+        self._visit('A1', 200, 13.0)
+        self._visit('A1', 100, 10.0)   # Achieved (-3.0 pp).
+        self._visit('A2', 190, 12.5)
+        self._visit('A2', 80, 7.0)     # Target reached.
+        self._visit('A3', 180, 12.0)
+        self._visit('A3', 60, 10.5)    # Achieved (-1.5 pp).
+        self._visit('N1', 250, 12.0)
+        self._visit('N1', 100, 11.5)   # Valid follow-up fails by deadline.
+        self._visit('O1', 250, 12.0)   # No valid follow-up in window.
+        self._visit('P1', 10, 12.5)    # Pending, excluded from scores.
+
+        result = get_fms_clinical_score(self.user, as_of=self.today)
+
+        self.assertEqual(result['counts'], {
+            'achieved': 3,
+            'not_met': 1,
+            'overdue': 1,
+            'completed': 5,
+            # A1 and A3 continue monitoring (>7.0%) plus pending P1.
+            'pending': 3,
+        })
+        self.assertEqual((result['numerator'], result['denominator']), (3, 5))
+        self.assertEqual(result['score'], 60.0)
+        self.assertEqual(result['outcome_attainment'], 75.0)
+        self.assertEqual(result['followup_completion'], 80.0)
+        self.assertEqual(result['status'], 'OK')
+
+        module = get_module_scores(
+            self.user, as_of=self.today
+        )['by_key']['clinical_delivery']
+        self.assertEqual(module['score'], 60.0)
+        self.assertEqual((module['raw_value'], module['denominator']), (3, 5))
+        self.assertEqual(module['breakdown']['outcome_attainment'], 75.0)
+        self.assertEqual(module['breakdown']['followup_completion'], 80.0)
+        self.assertIn('KKM Indicator-1', module['source'])
+
+        cards, _ = _build_hod_module_scorecards([self.user])
+        card = next(c for c in cards if c['key'] == 'clinical_delivery')
+        self.assertEqual(card['score'], 60.0)
+        self.assertEqual(card['n'], 5)
+        self.assertIn('3/5', card['hint'])
+
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse('staff_dashboard') + '?section=Performance'
+        )
+        radar_module = next(
+            item for item in response.context['module_results']
+            if item['key'] == 'clinical_delivery'
+        )
+        self.assertEqual(radar_module['score'], 60.0)
+        self.assertEqual(
+            response.context['clinical_score'],
+            get_module_scores(self.user, as_of=self.today)['by_key'][
+                'clinical_delivery'
+            ]['score'],
+        )
+
+    def test_clinical_score_zero_denominator_is_no_data(self):
+        self._visit('PONLY', 10, 12.0)
+        result = get_fms_clinical_score(self.user, as_of=self.today)
+        self.assertEqual(result['denominator'], 0)
+        self.assertIsNone(result['score'])
+        self.assertIsNone(result['outcome_attainment'])
+        self.assertIsNone(result['followup_completion'])
+        self.assertEqual(result['counts']['pending'], 1)
+        module = get_module_scores(
+            self.user, as_of=self.today
+        )['by_key']['clinical_delivery']
+        self.assertIsNone(module['score'])
+        self.assertEqual(module['display'], 'No Data')
+
+        empty_user = User.objects.create_user(username='fms_no_data')
+        UserProfile.objects.create(
+            user=empty_user, role='STAFF', department='FMS',
+        )
+        empty = get_fms_clinical_score(empty_user, as_of=self.today)
+        self.assertIsNone(empty['score'])
+        self.assertEqual(empty['status'], 'NO_DATA')
+
+    def test_clinical_score_multiple_cycles_not_double_counted(self):
+        self._visit('MC', 250, 13.0)
+        self._visit('MC', 190, 10.0)   # Cycle 1 achieved.
+        self._visit('MC', 130, 8.5)    # Cycle 2 achieved from 10.0.
+        result = get_fms_clinical_score(self.user, as_of=self.today)
+        self.assertEqual(result['denominator'], 2)
+        self.assertEqual(result['numerator'], 2)
+        self.assertEqual(result['score'], 100.0)
+        self.assertEqual(result['counts']['pending'], 1)
+        self.assertEqual(len(result['completed_cycles']), 2)
+        self.assertEqual(
+            [c['status'] for c in result['completed_cycles']],
+            ['ACHIEVED', 'ACHIEVED'],
+        )
+        self.assertEqual(
+            len({(c['patient_ref'], c['cycle_no'])
+                 for c in result['completed_cycles']}),
+            2,
+        )
+
+    def test_clinical_score_cross_year_reporting_boundary(self):
+        self._visit('X', 0, 13.0, procedure_date=date(2026, 12, 20))
+        self._visit('X', 0, 10.0, procedure_date=date(2027, 1, 20))
+        self._visit('Y', 0, 12.0, procedure_date=date(2026, 10, 1))
+        self._visit('Y', 0, 10.0, procedure_date=date(2026, 12, 1))
+        self._visit('Z', 0, 12.0, procedure_date=date(2026, 8, 1))
+        result = get_fms_clinical_score(self.user, as_of=date(2027, 3, 1))
+        self.assertEqual(result['reporting_year'], 2027)
+        self.assertEqual(result['counts']['achieved'], 1)
+        self.assertEqual(result['counts']['overdue'], 1)
+        self.assertEqual(result['counts']['not_met'], 0)
+        self.assertEqual(result['score'], 50.0)
+        self.assertEqual(result['outcome_attainment'], 100.0)
+        self.assertEqual(result['followup_completion'], 50.0)
+        self.assertEqual(
+            {c['patient_ref'] for c in result['completed_cycles']},
+            {'X', 'Z'},
+        )
+
+    def test_registration_monitoring_and_eligibility_use_first_valid_baseline(self):
+        self._visit('MISS-BASE', 20, None)
+        self._visit('MISS-BASE', 5, 12.5)
+        self._visit('LOW', 20, 11.9)
+        self._visit('LOW', 5, 10.0)
+        self._visit('NOBASE', 10, None)
+        self._visit('MISS-FUTURE', 20, None)
+        self._visit('MISS-FUTURE', -5, 12.5)
+        self._visit(
+            'HTN', 20, 13.0,
+            procedure_name='Hypertension', primary_diagnosis='Hypertension',
+        )
+        self._visit(
+            'T1', 20, 13.0,
+            procedure_name='Type 1 Diabetes Mellitus (T1DM)',
+            primary_diagnosis='Type 1 Diabetes Mellitus',
+        )
+
+        regs = get_fms_new_patient_registrations(self.user, self.today)
+        by_ref = {item['patient_ref']: item for item in regs['registrations']}
+        self.assertEqual(set(by_ref), {'MISS-BASE', 'LOW'})
+        self.assertEqual(by_ref['MISS-BASE']['registered_on'],
+                         self.today - timedelta(days=5))
+        self.assertEqual(by_ref['MISS-BASE']['baseline_hba1c'], 12.5)
+        self.assertTrue(by_ref['MISS-BASE']['kpi_eligible'])
+        self.assertEqual(by_ref['LOW']['registered_on'],
+                         self.today - timedelta(days=20))
+        self.assertFalse(by_ref['LOW']['kpi_eligible'])
+        awaiting = {
+            item['patient_ref'] for item in regs['awaiting_baseline']
+        }
+        self.assertEqual(awaiting, {'NOBASE', 'MISS-FUTURE'})
+
+        def monitoring(ref):
+            visits = list(ProcedureLog.objects.filter(
+                patient_ref=ref
+            ).order_by('procedure_date', 'id'))
+            return get_fms_patient_monitoring(visits, as_of=self.today)
+
+        self.assertTrue(monitoring('MISS-BASE')['eligible'])
+        self.assertEqual(
+            monitoring('MISS-BASE')['cycles'][0]['baseline_date'],
+            self.today - timedelta(days=5),
+        )
+        self.assertEqual(monitoring('LOW')['monitoring_status'], 'NOT_ELIGIBLE')
+        self.assertEqual(monitoring('NOBASE')['monitoring_status'], 'NO_BASELINE')
+        self.assertEqual(monitoring('HTN')['monitoring_status'], 'NOT_ELIGIBLE')
+        self.assertEqual(monitoring('T1')['monitoring_status'], 'NOT_ELIGIBLE')
+
+        clinical = get_fms_clinical_score(self.user, as_of=self.today)
+        self.assertEqual(clinical['denominator'], 0)
+        self.assertIsNone(clinical['score'])
+        self.assertEqual(clinical['counts']['pending'], 1)
+
+    def test_clinical_score_respects_configurable_threshold(self):
+        self._visit('T12', 100, 12.0)
+        self._visit('T12', 30, 11.5)   # Fails target, still pending.
+        self._visit('T11', 100, 11.9)
+        self._visit('T11', 30, 10.5)   # Achieved, below default threshold.
+
+        default = get_fms_clinical_score(self.user, as_of=self.today)
+        self.assertEqual(default['eligibility_threshold'], 12.0)
+        self.assertEqual(default['eligible_patient_count'], 1)
+        self.assertEqual(default['counts']['completed'], 0)
+        self.assertIsNone(default['score'])
+
+        with override_settings(HBA1C_KPI_ELIGIBILITY_THRESHOLD=11.0):
+            lowered = get_fms_clinical_score(self.user, as_of=self.today)
+        self.assertEqual(lowered['eligibility_threshold'], 11.0)
+        self.assertEqual(lowered['eligible_patient_count'], 2)
+        self.assertEqual(lowered['counts']['achieved'], 1)
+        # T12 remains pending; T11 continues monitoring from its achievement.
+        self.assertEqual(lowered['counts']['pending'], 2)
+        self.assertEqual(lowered['score'], 100.0)
+
+    def test_fms_roadmap_tracker_uses_five_new_patients_per_month(self):
+        month_start = self.today.replace(day=1)
+        last_year = self.today.replace(year=self.today.year - 1, month=6, day=15)
+        self._visit('R1', 0, 12.5, procedure_date=month_start)
+        self._visit('R2', 0, 11.9, procedure_date=month_start)
+        self._visit('ROLD', 0, 12.0, procedure_date=last_year)
+        for _ in range(4):
+            self._visit('ROLD', 0, 9.0, procedure_date=month_start)
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('staff_dashboard') + '?section=Performance')
+
+        self.assertEqual(response.status_code, 200)
+        tracker_groups = response.context['update_tracker_groups']
+        clinical = next(
+            item
+            for group in tracker_groups
+            for item in group['items']
+            if item['module']['key'] == 'clinical_delivery'
+        )
+        self.assertEqual(clinical['pct'], 20)
+        self.assertEqual(
+            clinical['detail'],
+            f'1/5 new eligible patients this month · 1/{5 * self.today.month} YTD',
+        )
+
+    def test_outcome_cusum_mapping_and_exclusions(self):
+        self._visit('ACH', 200, 13.0)
+        self._visit('ACH', 100, 10.0)   # Achieved (>7.0, continues monitoring).
+        self._visit('NOT', 200, 12.0)
+        self._visit('NOT', 100, 11.5)   # Not Met at deadline.
+        self._visit('OVD', 200, 12.0)   # Overdue, excluded.
+        self._visit('PND', 10, 12.5)    # Pending, excluded.
+        self._visit('REG', 0, 12.0)     # Registration alone, pending.
+        self._visit('LOW', 200, 11.9)   # Below threshold, excluded.
+        self._visit('LOW', 100, 9.0)
+
+        result = get_fms_outcome_cusum(self.user, as_of=self.today)
+
+        self.assertEqual(
+            [item['patient_ref'] for item in result['observations']],
+            ['ACH', 'NOT'],
+        )
+        self.assertEqual(
+            [item['status'] for item in result['observations']],
+            ['ACHIEVED', 'NOT_MET'],
+        )
+        self.assertEqual(
+            [item['is_failure'] for item in result['observations']],
+            [False, True],
+        )
+        self.assertTrue(result['observations'][0]['achieved'])
+        self.assertEqual(
+            (result['numerator'], result['denominator'],
+             result['observation_count']),
+            (1, 2, 2),
+        )
+        self.assertEqual(result['success_count'], 1)
+        self.assertEqual(result['failure_count'], 1)
+        self.assertEqual(result['attainment_rate'], 50.0)
+        self.assertEqual(result['overdue_count'], 1)
+        # ACH continues monitoring plus PND and REG are pending.
+        self.assertEqual(result['pending_count'], 3)
+        self.assertEqual(result['excluded_cycle_count'], 1)
+        self.assertAlmostEqual(result['cusum_value'], 0.559616, places=5)
+        self.assertEqual(result['cusum_state'], 'IN_CONTROL')
+        self.assertEqual(result['historical_alert_count'], 0)
+        self.assertIsNone(result['last_alert_date'])
+
+    def test_outcome_cusum_multiple_cycles_counted_once_each(self):
+        self._visit('MC', 300, 13.0)
+        self._visit('MC', 250, 10.5)    # Cycle 1 achieved.
+        self._visit('MC', 200, 9.4)     # Cycle 2 achieved.
+        self._visit('MC', 100, 9.3)     # Cycle 3 Not Met at deadline.
+
+        result = get_fms_outcome_cusum(self.user, as_of=self.today)
+
+        self.assertEqual(result['observation_count'], 3)
+        self.assertEqual(len(result['observations']), 3)
+        self.assertEqual(
+            [item['status'] for item in result['observations']],
+            ['ACHIEVED', 'ACHIEVED', 'NOT_MET'],
+        )
+        self.assertEqual(
+            [item['cycle_no'] for item in result['observations']],
+            [1, 2, 3],
+        )
+        self.assertEqual(
+            len({
+                (item['patient_ref'], item['cycle_no'])
+                for item in result['observations']
+            }),
+            3,
+        )
+        self.assertEqual(
+            (result['numerator'], result['denominator']), (2, 3),
+        )
+        self.assertEqual(result['attainment_rate'], 66.7)
+
+    def test_outcome_cusum_chronology_cross_year_and_tie_breaker(self):
+        as_of = date(self.today.year, 12, 31)
+        old_baseline = date(self.today.year - 1, 1, 10)
+        old_followup = date(self.today.year - 1, 2, 15)
+        cur_baseline = date(self.today.year, 1, 5)
+        cur_followup = date(self.today.year, 2, 20)
+        tie_baseline = date(self.today.year, 3, 1)
+        tie_followup = date(self.today.year, 4, 1)
+        self._visit('OLD', 0, 13.0, procedure_date=old_baseline)
+        self._visit('OLD', 0, 10.0, procedure_date=old_followup)
+        self._visit('CUR', 0, 13.0, procedure_date=cur_baseline)
+        self._visit('CUR', 0, 6.5, procedure_date=cur_followup)
+        # Create B before A on identical dates; tie-break must sort by ref.
+        self._visit('TIE-B', 0, 12.0, procedure_date=tie_baseline)
+        self._visit('TIE-B', 0, 11.5, procedure_date=tie_followup)
+        self._visit('TIE-A', 0, 12.0, procedure_date=tie_baseline)
+        self._visit('TIE-A', 0, 11.5, procedure_date=tie_followup)
+
+        result = get_fms_outcome_cusum(self.user, as_of=as_of)
+
+        self.assertEqual(
+            [item['patient_ref'] for item in result['observations']],
+            ['OLD', 'CUR', 'TIE-A', 'TIE-B'],
+        )
+        self.assertEqual(
+            [item['completed_date'] for item in result['observations']],
+            [
+                old_followup,
+                cur_followup,
+                tie_baseline + timedelta(days=183),
+                tie_baseline + timedelta(days=183),
+            ],
+        )
+        self.assertEqual(result['reporting_period_start'], old_followup)
+        self.assertEqual(result['reporting_period_end'], as_of)
+        self.assertEqual(
+            result['reporting_period_start_display'],
+            old_followup.strftime('%d %b %Y'),
+        )
+        self.assertAlmostEqual(
+            result['cusum_value'], 2 * 0.559616, places=5,
+        )
+        clinical = get_fms_clinical_score(self.user, as_of=as_of)
+        self.assertEqual(clinical['reporting_year'], self.today.year)
+        self.assertEqual(clinical['counts']['completed'], 3)
+        self.assertEqual(
+            {item['patient_ref'] for item in clinical['completed_cycles']},
+            {'CUR', 'TIE-A', 'TIE-B'},
+        )
+        self.assertEqual(clinical['score'], 33.3)
+
+    def test_outcome_cusum_eight_failures_below_alert_threshold(self):
+        for index in range(8):
+            self._not_met_cycle(f'F{index + 1:02d}')
+
+        result = get_fms_outcome_cusum(self.user, as_of=self.today)
+
+        self.assertEqual(result['observation_count'], 8)
+        self.assertEqual(result['failure_count'], 8)
+        self.assertEqual(result['historical_alert_count'], 0)
+        self.assertEqual(result['cusum_state'], 'WATCH')
+        self.assertAlmostEqual(
+            result['cusum_value'], 8 * 0.5596158, places=5,
+        )
+        self.assertAlmostEqual(
+            result['historical_peak'], 8 * 0.5596158, places=5,
+        )
+        self.assertLess(result['cusum_value'], 4.5)
+        self.assertIsNone(result['last_alert_date'])
+
+    def test_outcome_cusum_nine_failures_trigger_alert(self):
+        for index in range(9):
+            self._not_met_cycle(f'G{index + 1:02d}')
+
+        result = get_fms_outcome_cusum(self.user, as_of=self.today)
+
+        expected_deadline = self.today - timedelta(days=17)
+        self.assertEqual(result['observation_count'], 9)
+        self.assertEqual(result['historical_alert_count'], 1)
+        self.assertEqual(result['alert_count'], 1)
+        self.assertEqual(result['cusum_state'], 'ALERT')
+        self.assertAlmostEqual(
+            result['cusum_value'], 9 * 0.5596158, places=5,
+        )
+        self.assertGreaterEqual(result['cusum_value'], 4.5)
+        self.assertAlmostEqual(
+            result['historical_peak'], 9 * 0.5596158, places=5,
+        )
+        self.assertEqual(result['last_alert_date'], expected_deadline)
+        self.assertEqual(len(result['alerts']), 1)
+        self.assertEqual(result['alerts'][0]['sequence'], 9)
+
+    def test_outcome_cusum_historical_alert_survives_reset(self):
+        for index in range(9):
+            self._not_met_cycle(f'H{index + 1:02d}')
+        # Later success after the alert resets the current CUSUM value.
+        self._visit('S01', 10, 12.0)
+        self._visit('S01', 1, 9.0)
+
+        result = get_fms_outcome_cusum(self.user, as_of=self.today)
+
+        expected_deadline = self.today - timedelta(days=17)
+        self.assertEqual(result['observation_count'], 10)
+        self.assertEqual(result['cusum_value'], 0.0)
+        self.assertEqual(result['cusum_state'], 'IN_CONTROL')
+        self.assertEqual(result['historical_alert_count'], 1)
+        self.assertGreaterEqual(result['historical_peak'], 4.5)
+        self.assertEqual(result['last_alert_date'], expected_deadline)
+        self.assertEqual(result['last_alert_date_display'],
+                         expected_deadline.strftime('%d %b %Y'))
+        self.assertEqual(len(result['alerts']), 1)
+
+    def test_outcome_cusum_hod_page_exposes_period_and_metrics(self):
+        self._not_met_cycle('UI1')
+        self._visit('UI2', 200, 13.0)
+        self._visit('UI2', 100, 10.0)
+        hod = User.objects.create_user('outcome_cusum_hod')
+        UserProfile.objects.create(
+            user=hod, role='HOD', department='FMS', hod_scope='NATIONAL',
+        )
+        self.client.force_login(hod)
+        session = self.client.session
+        session['language'] = 'en'
+        session.save()
+
+        page = self.client.get(
+            '/cts-module/?tab=Skills&officer=kkm_fms_doctor'
+        )
+
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Surveillance period')
+        self.assertContains(page, 'all years')
+        self.assertContains(page, 'Observations')
+        self.assertContains(page, 'Historical alerts')
+        self.assertContains(page, 'Historical peak')
+        self.assertContains(page, 'Last alert date')
+        self.assertContains(page, 'Completed 183-day cycles')
+        self.assertContains(
+            page,
+            'does not mean the 80% clinical benchmark has been achieved',
+        )
+        data = page.context['hba1c_cusum_data']
+        self.assertEqual(data['observation_count'], 2)
+        self.assertEqual((data['numerator'], data['denominator']), (1, 2))
+
+        session = self.client.session
+        session['language'] = 'ms'
+        session.save()
+        page_bm = self.client.get(
+            '/cts-module/?tab=Skills&officer=kkm_fms_doctor'
+        )
+        self.assertContains(page_bm, 'Tempoh pengawasan')
+        self.assertContains(page_bm, 'Alert sejarah')
+        self.assertContains(page_bm, 'Puncak sejarah')
+        self.assertContains(page_bm, 'semua tahun')
 
 
 class HODAggregationAndPickerTests(TestCase):
@@ -3615,6 +5341,10 @@ class HODAggregationAndPickerTests(TestCase):
         self.assertEqual(summaries[0]['scorable_modules'], 3)
 
     def test_picker_returns_real_staff_only_and_disambiguates_names(self):
+        from .hod_access import _build_hod_staff_picker, authorized_staff
+        lead = User.objects.create_user('state_lead')
+        UserProfile.objects.create(user=lead, role='HOD', department='FMS',
+                                   hod_scope='STATE', assigned_state='Selangor')
         first = User.objects.create_user(
             username='same_one', first_name='Same', last_name='Name'
         )
@@ -3630,15 +5360,17 @@ class HODAggregationAndPickerTests(TestCase):
         )
         UserProfile.objects.create(
             user=second, role='STAFF', department='FMS',
+            assigned_state='Selangor',
         )
+        unassigned = User.objects.create_user('unassigned')
+        UserProfile.objects.create(user=unassigned, role='STAFF', department='FMS')
         UserProfile.objects.create(
             user=other_department, role='STAFF', department='CTS',
             assigned_state='Selangor',
         )
 
-        labels, staff_by_label = _build_hod_staff_picker(
-            'FMS', 'Selangor', 'All Clinics'
-        )
+        labels, staff_by_label = _build_hod_staff_picker(authorized_staff(lead))
+        self.assertNotIn(unassigned, staff_by_label.values())
 
         self.assertEqual(len(labels), 2)
         self.assertEqual(
@@ -3683,11 +5415,11 @@ class HODDashboardDynamicDataTests(TestCase):
             )
 
         # Staff A: one KKM success.
-        self._visit(self.staff_a, 'A1', 90, 11.0)
+        self._visit(self.staff_a, 'A1', 90, 12.0)
         self._visit(self.staff_a, 'A1', 30, 9.5)
-        # Staff B: one failure, one success -> pooled 2/3.
-        self._visit(self.staff_b, 'B1', 90, 11.0)
-        self._visit(self.staff_b, 'B1', 30, 10.5)
+        # B1 reaches its deadline today. Before day 183 it would be pending.
+        self._visit(self.staff_b, 'B1', 183, 12.0)
+        self._visit(self.staff_b, 'B1', 30, 11.5)
         self._visit(self.staff_b, 'B2', 90, 12.0)
         self._visit(self.staff_b, 'B2', 30, 10.0)
 
@@ -3774,7 +5506,8 @@ class HODDashboardDynamicDataTests(TestCase):
         self.assertNotContains(response, 'Dr. dr_abu')
         self.assertContains(response, 'Alpha One')
         self.assertContains(response, '6 Pending')
-        self.assertContains(response, 'All Facilities')
+        self.assertEqual(response.context['hod_facility_label'], 'All Facilities')
+        self.assertNotContains(response, 'HOD | All Facilities')
         self.assertNotContains(response, 'HPU Putrajaya')
 
     def test_action_center_red_flags_use_live_pending_counts(self):
@@ -4054,6 +5787,8 @@ class HODDashboardDynamicDataTests(TestCase):
         self.assertEqual(qr_resp.status_code, 200)
         self.assertEqual(qr_resp.context['kudos_qr_target_id'], self.staff_a.id)
         self.assertContains(qr_resp, 'QR Scan Verified')
+        self.assertNotContains(qr_resp, 'api.qrserver.com')
+        self.assertContains(qr_resp, 'src="data:image/svg+xml;base64,', count=2)
 
         # 2. Hantar Kudos aktiviti rasmi FMS (+5 pts) melalui QR
         post_qr = self.client.post(
@@ -4255,6 +5990,8 @@ class HODDashboardDynamicDataTests(TestCase):
         self.assertEqual(resp_live.context['inbox_unread_count'], 2)
         self.assertEqual(resp_live.context['notification_alert_count'], 1)
         self.assertGreaterEqual(resp_live.context['calendar_events_count'], 2)
+        self.assertContains(resp_live, f'data-today="{timezone.localdate().isoformat()}"')
+        self.assertContains(resp_live, 'id="staff-events"')
         self.assertContains(resp_live, 'Tahniah atas kerjasama konsultasi FMS minggu ini.')
         self.assertContains(resp_live, 'Terima kasih bantu rujukan kes T2DM.')
         self.assertContains(resp_live, 'RN-SLA-8899')

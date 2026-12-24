@@ -1,0 +1,81 @@
+{% load i18n_extras %}
+<section class="card perf-tracker" aria-labelledby="roadmap-title">
+    <header>
+    <h3 id="roadmap-title">{% t "Performance Roadmap" "Pelan Prestasi" %}</h3>
+    <p>{% t "Track your activities and stay on top of your targets." "Pantau aktiviti dan kemajuan sasaran anda." %}</p>
+    {% with counts=activity_summary total=module_results|length %}
+    <div class="road-summary">
+        <span data-state="reached"><b>{{ counts.reached }}</b>{% t "Target reached" "Sasaran dicapai" %}</span>
+        <span data-state="progress"><b>{{ counts.progress }}</b>{% t "In progress" "Dalam proses" %}</span>
+        <span data-state="zero"><b>{{ counts.zero }}</b>{% t "Needs update" "Perlu dikemas kini" %}</span>
+    </div>
+    {% if counts.unavailable %}<p>{{ counts.unavailable }} {% t "without a measurable target" "tanpa sasaran yang boleh diukur" %}</p>{% endif %}
+    <div class="road-line"><span>{% t "Activity targets reached" "Sasaran aktiviti dicapai" %}</span><b>{{ counts.reached }}/{{ counts.eligible }}</b></div>
+    {% if counts.eligible %}<progress value="{{ counts.reached }}" max="{{ counts.eligible }}" aria-label="{% t 'Activity targets reached' 'Sasaran aktiviti dicapai' %}"></progress>{% endif %}
+    <div class="road-filters" role="group" aria-label="{% t 'Filter modules' 'Tapis modul' %}" aria-describedby="road-review-help" hidden>
+        <button type="button" data-filter="all" aria-pressed="true">{% t "All" "Semua" %} ({{ total }})</button>
+        <button type="button" data-filter="review" aria-pressed="false">{% t "To review" "Semak" %} ({{ counts.review }})</button>
+        <button type="button" data-filter="reached" aria-pressed="false">{% t "Reached" "Dicapai" %} ({{ counts.reached }})</button>
+    </div>
+    {% endwith %}
+    <div class="road-density" role="group" aria-label="{% t 'Roadmap view' 'Paparan pelan' %}" hidden>
+        <button type="button" data-density="compact" aria-pressed="true">{% t "Compact" "Ringkas" %}</button>
+        <button type="button" data-density="detailed" aria-pressed="false">{% t "Detailed" "Terperinci" %}</button>
+    </div>
+    <p id="road-review-help">{% t "Reached targets can still need score review or verification." "Sasaran yang dicapai masih boleh memerlukan semakan skor atau pengesahan." %}</p>
+    </header>
+    <div class="road-list" tabindex="0" role="region" aria-label="{% t 'Module activity timeline' 'Garis masa aktiviti modul' %}">
+    <p role="status" class="road-empty" hidden>{% t "No modules match this filter." "Tiada modul sepadan dengan tapisan ini." %}</p>
+    {% for group in update_tracker_groups %}
+    <section class="road-group">
+        <div class="road-line"><h4>{% t group.pillar %}</h4><span>{{ group.reached }}/{{ group.eligible }} {% t "targets" "sasaran" %}</span></div>
+        {% for item in group.items %}
+        {% with m=item.module %}
+        <article class="road-item" data-key="{{ m.key }}" data-state="{{ item.activity }}" data-review="{{ item.needs_review|yesno:'yes,no' }}">
+            <span class="road-node" aria-hidden="true">{% if item.activity == 'reached' %}✓{% elif item.activity == 'progress' %}◷{% elif item.activity == 'zero' %}!{% else %}–{% endif %}</span>
+            <div class="road-line">
+                <a class="road-name" href="{{ item.url }}">{{ m.label }}</a>
+                <strong>{% if item.activity == 'unavailable' %}—{% else %}{{ item.pct }}%{% endif %}</strong>
+                <button type="button" class="road-expand" aria-expanded="false" aria-controls="activity-{{ m.key }}" aria-label="{% t 'Details for' 'Butiran untuk' %} {{ m.label }}" hidden>⌄</button>
+            </div>
+            <div class="road-description">
+                <div>{% if m.indicator %}{{ m.indicator }} · {% endif %}{% t item.cadence %}</div>
+                <div>{{ item.detail }}</div>
+            </div>
+            {% if item.activity != 'unavailable' %}<progress value="{{ item.pct }}" max="100" aria-label="{% t 'Activity completion' 'Pencapaian aktiviti' %} {{ m.label }}"></progress>{% endif %}
+            <span class="road-status{% if item.activity == 'unavailable' %} road-unavailable{% endif %}">
+                {% if item.activity == 'reached' %}{% t "Target reached" "Sasaran dicapai" %}
+                {% elif item.activity == 'progress' %}{% t "In progress" "Dalam proses" %}
+                {% elif item.activity == 'zero' %}{% t "Zero activity completion" "Pencapaian aktiviti sifar" %}
+                {% else %}{% t "Target unavailable" "Sasaran tidak tersedia" %}{% endif %}
+            </span>
+            <div id="activity-{{ m.key }}" hidden>
+                <div class="module-facts">
+                    <small>{% t group.pillar %}</small>
+                    <h4>{{ m.label }}</h4>
+                    <div class="road-line"><span>{% t "Performance score" "Skor prestasi" %}</span>
+                        <b>{% if m.score != None %}{{ m.score|floatformat:1 }} / 100{% else %}{% t "No score" "Tiada skor" %}{% endif %}</b>
+                    </div>
+                    <span>{{ m.status_label }}{% if m.is_provisional and m.status != 'PROVISIONAL' %} · {% t "Provisional" %}{% endif %}</span>
+                    {% if not m.has_records %}<span> · {% t "No records" %}</span>{% endif %}
+                    <div class="road-line"><span>{% t "Activity completion" %}</span>
+                        <b>{{ m.completion }}</b>
+                    </div>
+                    <div>{% if m.indicator %}{{ m.indicator }} · {% endif %}{% t item.cadence %}</div>
+                    <div>{{ item.detail }}</div>
+                    <a href="{{ item.url }}">{% t "View records" "Lihat rekod" %} →</a>
+                </div>
+                <button type="button" class="road-select" aria-pressed="false">{% t "Highlight on radar" "Serlahkan pada radar" %}</button>
+            </div>
+        </article>
+        {% endwith %}
+        {% endfor %}
+    </section>
+    {% endfor %}
+    </div>
+    <div class="road-readiness">
+        <div class="road-line"><b>{% t "Portfolio Readiness" "Kesediaan Portfolio" %}</b><b>{{ portfolio_compliance_pct }}%</b></div>
+        <progress value="{{ portfolio_compliance_pct }}" max="100" aria-label="{% t 'Portfolio Readiness' 'Kesediaan Portfolio' %}"></progress>
+        {{ scorable_modules_count }}/{{ module_results|length }} {% t "modules with a score" "modul dengan skor" %}
+    </div>
+</section>

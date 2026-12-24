@@ -6,19 +6,11 @@
         <img src="{% static 'images/myprestasi-logo-nobg.png' %}" alt="Logo MyPrestasi">
         <div class="top-nav-brand-text">
             <h2>MyPrestasi</h2>
-            <p>{% t "HOD-PORTAL" %}</p>
+            <p>{% t "HOD-PORTAL" %}{% if clinic_directory_source == 'unavailable' %} · {% t "Clinic directory unavailable" "Direktori klinik tidak tersedia" %}{% endif %}</p>
         </div>
     </a>
 
     <div class="top-header-right">
-        <!-- NAMA HOD & KLINIK -->
-        <div class="header-tool" style="flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.2;">
-            <span style="font-size: 13px; font-weight: 800; color: #150a35;">
-                {{ hod_name|default:user.get_full_name|default:user.username|cut:"_"|title }}
-            </span>
-            <span style="font-size: 11px; font-weight: 600; color: #a577ff;">HOD{% if hod_facility_label %} | {{ hod_facility_label }}{% endif %}</span>
-        </div>
-
         <!-- BUTANG WORK SCHEDULE & KALENDAR -->
         <div class="header-tool" onclick="openScheduleModal()" style="cursor: pointer; transition: all 0.2s ease;" onmouseover="this.style.borderColor='#6d3ec4'; this.style.background='#f3edff';" onmouseout="this.style.borderColor='#e7dff2'; this.style.background='white';" title="{% t 'Open work schedule and calendar' %}">
             <svg style="width: 16px; height: 16px; margin-right: 6px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>

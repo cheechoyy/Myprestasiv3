@@ -208,22 +208,22 @@
 
                     {% if is_state_locked or is_facility_locked %}
                         <input type="hidden" name="state" value="{{ pilihan_negeri }}">
-                        <span class="hod-scope-chip">{{ pilihan_negeri }}</span>
+                        <span class="hod-scope-chip">{{ pilihan_negeri|location_label }}</span>
                     {% else %}
-                        <select name="state" class="hod-scope-select" onchange="this.form.submit()">
+                        <select name="state" class="hod-scope-select" onchange="this.form.elements.clinic.disabled = true; this.form.elements.officer.disabled = true; this.form.submit()">
                             {% for state in senarai_negeri %}
-                                <option value="{{ state }}" {% if state == pilihan_negeri %}selected{% endif %}>{{ state }}</option>
+                                <option value="{{ state }}" {% if state == pilihan_negeri %}selected{% endif %}>{{ state|location_label }}</option>
                             {% endfor %}
                         </select>
                     {% endif %}
 
                     {% if is_facility_locked %}
                         <input type="hidden" name="clinic" value="{{ pilihan_klinik }}">
-                        <span class="hod-scope-chip">{{ pilihan_klinik }}</span>
+                        <span class="hod-scope-chip">{{ pilihan_klinik|location_label }}</span>
                     {% else %}
-                        <select name="clinic" class="hod-scope-select" onchange="this.form.submit()">
+                        <select name="clinic" class="hod-scope-select" onchange="this.form.elements.officer.disabled = true; this.form.submit()">
                             {% for klinik in senarai_klinik %}
-                                <option value="{{ klinik }}" {% if klinik == pilihan_klinik %}selected{% endif %}>{{ klinik }}</option>
+                                <option value="{{ klinik }}" {% if klinik == pilihan_klinik %}selected{% endif %}>{{ klinik|location_label }}</option>
                             {% endfor %}
                         </select>
                     {% endif %}
@@ -236,8 +236,8 @@
                     {% t "Select Staff Under Evaluation" %}
                 </label>
                 <select name="officer" class="hod-staff-picker-select" onchange="this.form.submit()">
-                    {% for doc in senarai_doktor %}
-                        <option value="{{ doc }}" {% if doc == pilihan_doktor %}selected{% endif %}>{{ doc }}</option>
+                    {% for doc, officer in staff_options %}
+                        <option value="{{ officer.username }}" {% if doc == pilihan_doktor %}selected{% endif %}>{{ doc }}</option>
                     {% empty %}
                         <option value="{% t 'No Officer' %}" selected>{% t "No Officer" %}</option>
                     {% endfor %}
@@ -249,15 +249,15 @@
 
 <!-- 2. SEGMENTED PILLAR SWITCHER (3 CORE PILLARS + LIVE ALERT COUNTS) -->
 <div class="hod-pillar-bar">
-    <a href="{% url 'cts_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}" class="hod-pillar-tab {% if sub_module == 'Clinical' %}active{% endif %}">
+    <a href="{% url 'cts_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}" class="hod-pillar-tab {% if sub_module == 'Clinical' %}active{% endif %}">
         <span>{% t "Clinical Excellence" %}</span>
         {% if hod_pillar_alerts.Clinical > 0 %}<span class="hod-pillar-count">{{ hod_pillar_alerts.Clinical }}</span>{% endif %}
     </a>
-    <a href="{% url 'operational_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}" class="hod-pillar-tab {% if sub_module == 'Operational' %}active{% endif %}">
+    <a href="{% url 'operational_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}" class="hod-pillar-tab {% if sub_module == 'Operational' %}active{% endif %}">
         <span>{% t "Operational" %}</span>
         {% if hod_pillar_alerts.Operational > 0 %}<span class="hod-pillar-count">{{ hod_pillar_alerts.Operational }}</span>{% endif %}
     </a>
-    <a href="{% url 'interpersonal_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&officer={{ pilihan_doktor|urlencode }}" class="hod-pillar-tab {% if sub_module == 'Interpersonal' %}active{% endif %}">
+    <a href="{% url 'interpersonal_module' %}?dept={{ dept }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}" class="hod-pillar-tab {% if sub_module == 'Interpersonal' %}active{% endif %}">
         <span>{% t "Interpersonal Excellence" %}</span>
         {% if hod_pillar_alerts.Interpersonal > 0 %}<span class="hod-pillar-count">{{ hod_pillar_alerts.Interpersonal }}</span>{% endif %}
     </a>

@@ -1,0 +1,152 @@
+{% load i18n_extras %}
+<div style="margin-top:20px;padding-bottom:20px;">
+    <div style="background:white;border:1px solid #e7dff2;border-radius:12px;padding:18px;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e7dff2;padding-bottom:10px;margin-bottom:12px;">
+            <h4 style="margin:0;color:#150a35;font-size:14px;font-weight:800;">{% t "Clinical Justification Review" "Semakan Justifikasi Klinikal" %}</h4>
+            <span style="font-size:11px;font-weight:800;color:#6d3ec4;background:#f3edff;padding:3px 10px;border-radius:12px;">{{ clinical_justifications|length }} {% t "records" "rekod" %}</span>
+        </div>
+        <p style="margin:0 0 12px 0;font-size:11.5px;color:#6f628b;line-height:1.45;">
+            {% t "HOD acceptance or clarification never changes the actual HbA1c outcome, Clinical Score, PRI or CUSUM. Justification is not a KPI exemption." "Penerimaan atau permintaan penjelasan HOD tidak mengubah outcome HbA1c sebenar, Skor Klinikal, PRI atau CUSUM. Justifikasi bukan pengecualian KPI." %}
+        </p>
+        {% if clinical_justifications %}
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                {% for item in clinical_justifications %}
+                <div style="background:#faf8ff;border:1px solid #e7dff2;border-left:4px solid {% if item.review_status == 'ACCEPTED' %}#16a34a{% elif item.review_status == 'NEEDS_MORE_INFO' %}#d97706{% elif item.review_status == 'REJECTED' %}#dc2626{% else %}#94a3b8{% endif %};border-radius:10px;padding:12px 14px;font-size:12px;color:#150a35;">
+                    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                        <div>
+                            <b>{{ item.patient_ref }}</b> &bull; {% t "Cycle" "Kitaran" %} {{ item.cycle_no }}
+                            &bull; {% t "Baseline" "Asas" %} {{ item.baseline_visit.procedure_date|date:"d M Y" }}
+                        </div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:10px;background:#e7dff2;color:#150a35;">
+                                {% t "Actual outcome" "Outcome sebenar" %}: {{ item.actual_outcome_label }}
+                            </span>
+                            <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:10px;
+                                {% if item.review_status == 'ACCEPTED' %}background:#dcfce7;color:#15803d;
+                                {% elif item.review_status == 'NEEDS_MORE_INFO' %}background:#ffedd5;color:#9a3412;
+                                {% elif item.review_status == 'REJECTED' %}background:#fee2e2;color:#b91c1c;
+                                {% else %}background:#f1f5f9;color:#475569;{% endif %}">
+                                {{ item.get_review_status_display }}
+                            </span>
+                        </div>
+                    </div>
+                    <div><b>{% t "Clinical reasons" "Faktor alasan klinikal" %}:</b> {{ item.reason_factors }}</div>
+                    <div><b>{% t "Intervention taken" "Intervensi diambil" %}:</b> {{ item.intervention_taken }}</div>
+                    <div><b>{% t "Continuing follow-up plan" "Pelan susulan berterusan" %}:</b> {{ item.follow_up_plan }}</div>
+                    {% if item.reviewed_by %}
+                    <div style="font-size:11px;color:#6f628b;margin-top:4px;">
+                        {% t "Reviewed by" "Disemak oleh" %} {{ item.reviewed_by.username }}{% if item.reviewed_at %} • {{ item.reviewed_at|date:"d M Y H:i" }}{% endif %}
+                        {% if item.review_comment %} &bull; <b>{% t "Comment" "Komen" %}:</b> {{ item.review_comment }}{% endif %}
+                    </div>
+                    {% endif %}
+                    {% if item.review_status == 'PENDING' or item.review_status == 'NEEDS_MORE_INFO' %}
+                    <form method="POST" style="margin:10px 0 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="review_clinical_justification">
+                        <input type="hidden" name="justification_id" value="{{ item.id }}">
+                        <select name="decision" required style="padding:8px;border:1px solid #d8c7f4;border-radius:8px;font-size:12px;background:white;">
+                            {% for code, label in justification_review_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="review_comment" maxlength="1000" placeholder="{% t 'HOD review comment' 'Komen semakan HOD' %}" style="flex:1;min-width:220px;padding:8px;border:1px solid #d8c7f4;border-radius:8px;font-size:12px;">
+                        <button type="submit" style="background:#6d3ec4;color:white;border:none;padding:8px 14px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">{% t "Save Review" "Simpan Semakan" %}</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div style="text-align:center;padding:18px;background:#faf8ff;border:1px dashed #d8c7f4;border-radius:10px;color:#6f628b;font-size:12px;">
+                {% t "No clinical justifications recorded for this officer." "Tiada justifikasi klinikal direkodkan untuk pegawai ini." %}
+            </div>
+        {% endif %}
+    </div>
+
+    <div style="background:white;border:1px solid #e7dff2;border-radius:12px;padding:18px;margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e7dff2;padding-bottom:10px;margin-bottom:12px;">
+            <h4 style="margin:0;color:#150a35;font-size:14px;font-weight:800;">{% t "Clinical Exclusion Registry" "Daftar Pengecualian Klinikal" %}</h4>
+            <span style="font-size:11px;font-weight:800;color:#6d3ec4;background:#f3edff;padding:3px 10px;border-radius:12px;">{{ clinical_exclusions|length }} {% t "records" "rekod" %}</span>
+        </div>
+        <p style="margin:0 0 12px 0;font-size:11.5px;color:#6f628b;line-height:1.45;">
+            {% t "Verified exclusions apply prospectively from the effective date. Earlier historical cycles remain in scoring/CUSUM, excluded patients stay in longitudinal monitoring, and pending KPI counts exclude active exclusions." "Pengecualian disahkan terpakai secara prospektif daripada tarikh kuat kuasa. Kitaran sejarah terdahulu kekal dalam skor/CUSUM, pesakit dikecualikan kekal dalam pemantauan longitudinal, dan kiraan KPI pending mengecualikan pengecualian aktif." %}
+        </p>
+        <form method="POST" style="margin:0 0 14px 0;background:#faf8ff;border:1px solid #e7dff2;border-radius:10px;padding:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="record_clinical_exclusion">
+            <input type="hidden" name="target_username" value="{{ pilihan_doktor_username }}">
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:150px;flex:1;">
+                <label style="font-size:10.5px;font-weight:800;color:#6f628b;">{% t "Patient reference" "Rujukan pesakit" %}</label>
+                <select name="patient_ref" required style="padding:8px;border:1px solid #d8c7f4;border-radius:8px;font-size:12px;background:white;">
+                    <option value="">{% t "Select patient" "Pilih pesakit" %}</option>
+                    {% for ref in exclusion_patient_refs %}<option value="{{ ref }}">{{ ref }}</option>{% endfor %}
+                </select>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:170px;flex:1;">
+                <label style="font-size:10.5px;font-weight:800;color:#6f628b;">{% t "Reason" "Sebab" %}</label>
+                <select name="reason" required style="padding:8px;border:1px solid #d8c7f4;border-radius:8px;font-size:12px;background:white;">
+                    {% for code, label in exclusion_reason_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+                <label style="font-size:10.5px;font-weight:800;color:#6f628b;">{% t "Effective from" "Berkuat kuasa" %}</label>
+                <input type="date" name="effective_from" required style="padding:8px;border:1px solid #d8c7f4;border-radius:8px;font-size:12px;background:white;">
+            </div>
+            <button type="submit" style="background:#6d3ec4;color:white;border:none;padding:9px 14px;border-radius:8px;font-size:11.5px;font-weight:800;cursor:pointer;">{% t "Record Exclusion" "Rekod Pengecualian" %}</button>
+        </form>
+        {% if clinical_exclusions %}
+        <div style="display:flex;flex-direction:column;gap:10px;">
+            {% for exclusion in clinical_exclusions %}
+            <div style="background:#faf8ff;border:1px solid #e7dff2;border-left:4px solid {% if exclusion.verified_by_id and exclusion.verified_at %}#16a34a{% else %}#d97706{% endif %};border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;">
+                <div>
+                    <b>{{ exclusion.patient_ref }}</b> &bull; {{ exclusion.get_reason_display }}
+                    &bull; {% t "Effective" "Berkuat kuasa" %} {{ exclusion.effective_from|date:"d M Y" }}
+                    <div style="font-size:11px;color:#6f628b;margin-top:3px;">
+                        {% t "Recorded by" "Direkod oleh" %} {{ exclusion.recorded_by.username }}
+                        {% if exclusion.verified_by_id and exclusion.verified_at %}
+                        &bull; {% t "Verified by" "Disahkan oleh" %} {{ exclusion.verified_by.username }} • {{ exclusion.verified_at|date:"d M Y H:i" }}
+                        {% else %}
+                        &bull; {% t "Pending HOD verification" "Menunggu pengesahan HOD" %}
+                        {% endif %}
+                    </div>
+                </div>
+                {% if not exclusion.verified_by_id or not exclusion.verified_at %}
+                <form method="POST" style="margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="verify_clinical_exclusion">
+                    <input type="hidden" name="exclusion_id" value="{{ exclusion.id }}">
+                    <button type="submit" style="background:#16a34a;color:white;border:none;padding:7px 12px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">{% t "Verify Exclusion" "Sahkan Pengecualian" %}</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:18px;background:#faf8ff;border:1px dashed #d8c7f4;border-radius:10px;color:#6f628b;font-size:12px;">
+            {% t "No clinical exclusions recorded for this officer." "Tiada pengecualian klinikal direkodkan untuk pegawai ini." %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div style="background:white;border:1px solid #e7dff2;border-radius:12px;padding:18px;">
+        <h4 style="margin:0 0 8px 0;color:#150a35;font-size:14px;font-weight:800;">{% t "Unresolved Legacy Text Exclusions" "Pengecualian Teks Legasi Belum Selesai" %}</h4>
+        {% if hba1c_cusum_data.unresolved_legacy_exclusions %}
+        <p style="margin:0 0 10px 0;font-size:11.5px;color:#9a3412;">
+            {% t "No effective date is inferred from ambiguous legacy text. Record an explicit prospective exclusion with a verified effective date." "Tiada tarikh kuat kuasa diteka daripada teks legasi yang ambigu. Rekodkan pengecualian prospektif eksplisit dengan tarikh kuat kuasa yang disahkan." %}
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+            {% for case in hba1c_cusum_data.unresolved_legacy_exclusions %}
+            <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 12px;font-size:12px;color:#9a3412;">
+                <b>{{ case.patient_ref }}</b> &bull; {{ case.reason }} &bull;
+                {% if case.applied_as_baseline %}{% t "legacy baseline exclusion applied" "pengecualian baseline legasi digunakan" %}
+                {% else %}{% t "later legacy text ignored; history preserved" "teks legasi kemudian diabaikan; sejarah dikekalkan" %}{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;color:#15803d;font-size:12px;">
+            {% t "No unresolved legacy text exclusions for this officer." "Tiada pengecualian teks legasi belum selesai untuk pegawai ini." %}
+        </div>
+        {% endif %}
+    </div>
+</div>

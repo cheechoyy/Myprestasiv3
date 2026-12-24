@@ -7,6 +7,7 @@ from .settings_base import *
 
 
 DEBUG = False
+CLINIC_DIRECTORY_SOURCE = "test"
 SECRET_KEY = "myprestasi-test-only-django-signing-key"
 PATIENT_HASH_PEPPER = "myprestasi-test-only-patient-reference-pepper"
 PATIENT_HASH_LEGACY_READ = True

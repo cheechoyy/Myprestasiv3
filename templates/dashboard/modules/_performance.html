@@ -1,76 +1,11 @@
 {% load static i18n_extras %}
-<div class="perf-grid" style="display: grid; grid-template-columns: 280px 1fr 1fr; gap: 20px;">
-
-    <!-- UPDATE TRACKER (10 MODUL MEREGANG SEPENUHNYA TANPA SCROLLBAR) -->
-    <div class="card perf-tracker" style="grid-row: span 3; margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 22px 18px;">
-        <div style="display: flex; flex-direction: column; flex-grow: 1;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                        <svg style="width: 16px; height: 16px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                    </div>
-                    <h3 style="color:#150a35; margin:0; font-size:13.5px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase;">{% t "Update Tracker" %}</h3>
-                </div>
-                <span style="font-size: 11px; font-weight: 900; background: {% if completed_modules_count >= 8 %}#d1fae5; color: #16a34a; border: 1px solid #bbf7d0;{% else %}#fef3c7; color: #d97706; border: 1px solid #fde68a;{% endif %} padding: 3px 9px; border-radius: 12px;">
-                    {{ completed_modules_count }}/10 Active
-                </span>
-            </div>
-            <p style="font-size:11.5px; color:#6f628b; font-weight: 600; margin-top:2px; margin-bottom: 12px;">{% t "Coordination status of the officer's 10 sub-modules" %}</p>
-
-            <!-- CONTAINER DIBUKA SEPENUHNYA (MAX-HEIGHT: NONE & OVERFLOW: VISIBLE) -->
-            <div class="timeline-container" style="flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; max-height: none !important; overflow: visible !important; padding-right: 0; padding-top: 2px; padding-bottom: 2px;">
-                <div class="timeline-line" style="top: 16px; bottom: 16px;"></div>
-
-                {% for item in update_tracker_items %}
-                <a href="{{ item.url }}" class="timeline-item" style="text-decoration: none; padding: 7px 10px; margin: 2px 0; display: block; {% if item.pct < 50 %}border-color: #fde68a; background: #fffbeb;{% endif %}">
-                    <div class="timeline-dot {% if item.pct >= 100 %}done{% else %}pending{% endif %}"></div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px;">
-                        <span style="color: #150a35; font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</span>
-                        <span style="font-size: 9px; font-weight: 800; color: #6d3ec4; background: #f3edff; border: 1px solid #d8c7f4; padding: 1px 6px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;">{{ item.cadence }}</span>
-                    </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; font-weight: 700; color: #6f628b; margin-bottom: 4px;">
-                        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.detail }}</span>
-                        <span style="font-weight: 900; flex-shrink: 0; color: {% if item.pct >= 80 %}#16a34a{% elif item.pct >= 50 %}#d97706{% else %}#dc2626{% endif %};">{{ item.pct }}%</span>
-                    </div>
-                    <div style="background: #e7dff2; height: 5px; border-radius: 999px; overflow: hidden;">
-                        <div style="width: {{ item.pct }}%; height: 100%; border-radius: 999px; background: {% if item.pct >= 80 %}#16a34a{% elif item.pct >= 50 %}#d97706{% else %}#6d3ec4{% endif %};"></div>
-                    </div>
-                </a>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- WIDGET PORTFOLIO READINESS RAPAT DI BAWAH -->
-        <div style="margin-top: 14px; padding: 14px 16px; background: linear-gradient(135deg, #f3edff 0%, #faf8ff 100%); border: 1px solid #d8c7f4; border-radius: 12px; box-shadow: 0 2px 6px rgba(21, 10, 53, 0.03);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                <span style="font-size: 11px; font-weight: 800; color: #6d3ec4; text-transform: uppercase; letter-spacing: 0.5px;">Portfolio Readiness</span>
-                <span style="font-size: 13px; font-weight: 900; color: #150a35;">{{ portfolio_compliance_pct }}%</span>
-            </div>
-            <div style="background: #e7dff2; height: 7px; border-radius: 6px; overflow: hidden; margin-bottom: 6px;">
-                <div style="background: linear-gradient(90deg, #6d3ec4, #16a34a); width: {{ portfolio_compliance_pct }}%; height: 100%;"></div>
-            </div>
-            <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #6f628b; font-weight: 700;">
-                <span>🟢 Live Database Sync</span>
-                <span>{% if scorable_modules_count == 10 %}All 10/10 Scorable{% else %}{{ scorable_modules_count }}/10 Modules Ready{% endif %}</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- SPIDER WEB -->
-    <div class="card card-spider perf-radar" style="margin-bottom: 0; display:flex; flex-direction:column;">
-        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; width: 100%;">
-            <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <svg style="width: 16px; height: 16px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/></svg>
-            </div>
-            <h3 style="color:#150a35; margin:0; font-size:13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">Holistic Benchmark (10 Modules)</h3>
-        </div>
-        <div style="width: 100%; flex-grow: 1; display:flex; justify-content:center; align-items:center; overflow:hidden;">
-            {{ radar_html|safe }}
-        </div>
-    </div>
-
+<div class="staff-performance">
+    <div class="perf-grid">
+        {% include 'dashboard/components/_performance_roadmap.html' %}
+        {% include 'dashboard/components/_performance_radar.html' %}
+        <div class="perf-stack perf-right">
     <!-- SCORE SUMMARY (SAAS EXECUTIVE METRIC CARDS: KEKALKAN DI KIRI, NOMBOR BESAR 34PX) -->
-    <div class="card perf-score" style="margin-bottom: 0; display:flex; flex-direction:column; padding: 22px 20px;">
+    <div class="card perf-score">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <div style="width: 28px; height: 28px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -82,76 +17,51 @@
         </div>
 
         <!-- 1. SERVICE DELIVERY -->
-        <div class="metric-box" style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px 20px; margin-bottom: 12px; background: #f3edff; border: 1px solid #d8c7f4; border-radius: 12px; text-align: left;">
+        <div class="metric-box">
             <div style="display: flex; justify-content: space-between; align-items: baseline;">
                 <div class="metric-title" style="font-size: 11px; color: #6d3ec4; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Service Delivery</div>
                 <span style="font-size: 11.5px; font-weight: 800; color: {% if clinical_score >= 85 %}#16a34a{% elif clinical_score >= 70 %}#d97706{% else %}#dc2626{% endif %};">
                     {% if clinical_score >= 85 %}▲ Optimal (+2% vs baseline){% elif clinical_score >= 70 %}● On-Track (Target 85%){% else %}▼ In Review{% endif %}
                 </span>
             </div>
-            <div class="metric-val" style="font-size: 34px; font-weight: 900; color: #150a35; line-height: 1.1; margin-top: 4px;">
+            <div class="metric-val" style="font-weight: 900; color: #150a35; line-height: 1.1; margin-top: 4px;">
                 {{ clinical_score }}%
             </div>
-            <div style="margin-top: 10px; background: #e7dff2; height: 6px; border-radius: 6px; overflow: hidden;">
+            <div style="margin-top: 6px; background: #e7dff2; height: 5px; border-radius: 6px; overflow: hidden;">
                 <div style="background: #6d3ec4; width: {{ clinical_score }}%; height: 100%;"></div>
             </div>
         </div>
 
         <!-- 2. OPERATIONAL OUTPUT -->
-        <div class="metric-box" style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px 20px; margin-bottom: 12px; background: #f3edff; border: 1px solid #d8c7f4; border-radius: 12px; text-align: left;">
+        <div class="metric-box">
             <div style="display: flex; justify-content: space-between; align-items: baseline;">
                 <div class="metric-title" style="font-size: 11px; color: #6d3ec4; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Operational Output</div>
                 <span style="font-size: 11.5px; font-weight: 800; color: {% if operational_score >= 80 %}#16a34a{% elif operational_score >= 65 %}#d97706{% else %}#dc2626{% endif %};">
                     {% if operational_score >= 80 %}▲ Target Met (+5% vs target){% else %}⏳ Action Required{% endif %}
                 </span>
             </div>
-            <div class="metric-val" style="font-size: 34px; font-weight: 900; color: #150a35; line-height: 1.1; margin-top: 4px;">
+            <div class="metric-val" style="font-weight: 900; color: #150a35; line-height: 1.1; margin-top: 4px;">
                 {{ operational_score }}%
             </div>
-            <div style="margin-top: 10px; background: #e7dff2; height: 6px; border-radius: 6px; overflow: hidden;">
+            <div style="margin-top: 6px; background: #e7dff2; height: 5px; border-radius: 6px; overflow: hidden;">
                 <div style="background: #150a35; width: {{ operational_score }}%; height: 100%;"></div>
             </div>
         </div>
 
         <!-- 3. INTERPERSONAL RATING -->
-        <div class="metric-box" style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px 20px; margin-bottom: 0; background: #f3edff; border: 1px solid #d8c7f4; border-radius: 12px; text-align: left;">
+        <div class="metric-box">
             <div style="display: flex; justify-content: space-between; align-items: baseline;">
                 <div class="metric-title" style="font-size: 11px; color: #6d3ec4; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Interpersonal Rating</div>
                 <span style="font-size: 11.5px; font-weight: 800; color: #16a34a;">
                     ● {{ score_interpersonal }}% (High Benchmark)
                 </span>
             </div>
-            <div class="metric-val" style="font-size: 34px; font-weight: 900; color: #150a35; line-height: 1.1; margin-top: 4px;">
+            <div class="metric-val" style="font-weight: 900; color: #150a35; line-height: 1.1; margin-top: 4px;">
                 {% if score_interpersonal >= 85 %}High{% elif score_interpersonal >= 70 %}Moderate{% else %}Attention{% endif %}
             </div>
-            <div style="margin-top: 10px; background: #e7dff2; height: 6px; border-radius: 6px; overflow: hidden;">
+            <div style="margin-top: 6px; background: #e7dff2; height: 5px; border-radius: 6px; overflow: hidden;">
                 <div style="background: #16a34a; width: {{ score_interpersonal }}%; height: 100%;"></div>
             </div>
-        </div>
-    </div>
-
-    <!-- PROFILE INSIGHTS (MODERN NO LEFT BORDER) -->
-    <div class="card" style="margin-bottom: 0;">
-        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
-            <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <svg style="width: 16px; height: 16px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
-            <h3 style="color:#150a35; margin:0; font-size:13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">Profile Insights</h3>
-        </div>
-
-        <div style="background:#f3edff; padding:14px; border-radius:12px; margin-bottom:12px; border: 1px solid #d8c7f4; box-shadow: 0 2px 6px rgba(21, 10, 53, 0.02);">
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <svg style="width: 16px; height: 16px; color: #16a34a; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                <strong style="color:#150a35; font-size:13px;">Key Strengths</strong>
-            </div>
-            <p style="margin:5px 0 0 0; font-size:12px; color:#5528a6; font-weight: 500;">High productivity output and strong adherence to facility policies.</p>
-        </div>
-        <div style="background:#fffbeb; padding:14px; border-radius:12px; border: 1px solid #fde68a; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.02);">
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <svg style="width: 16px; height: 16px; color: #d97706; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                <strong style="color:#92400e; font-size:13px;">Focus Areas</strong>
-            </div>
-            <p style="margin:5px 0 0 0; font-size:12px; color:#b45309; font-weight: 500;">Consider submitting an Innovation proposal and logging Mentorship sessions.</p>
         </div>
     </div>
 
@@ -244,9 +154,47 @@
             </div>
         </div>
     </div>
+            <!-- Innovation & Research Milestone -->
+            <div class="card perf-innovation">
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                            <svg style="width: 16px; height: 16px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                        </div>
+                        <div>
+                            <h3 style="color:#150a35; margin:0; font-size:13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">Innovation &amp; Research Milestone ({{ innovation_milestone.year }})</h3>
+                            <p style="margin: 2px 0 0 0; font-size: 11px; color: #6f628b; font-weight: 600;">{% t "Weighted points (base points &times; multiplier)" "Mata wajaran (mata asas &times; pengganda)" %}</p>
+                        </div>
+                    </div>
 
+                    <span style="font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: {{ innovation_milestone.badge_bg|default:'#f1f5f9' }}; color: {{ innovation_milestone.badge_color|default:'#64748b' }}; border: 1px solid {{ innovation_milestone.badge_border|default:'#cbd5e1' }};">
+                        ● {{ innovation_milestone.badge_label|default:"No Data" }}
+                    </span>
+                </div>
+
+                <div class="milestone-summary">
+                    <div class="milestone-ring" style="--achievement: {{ innovation_milestone.verified_pct|default:0 }}%;" role="progressbar"
+                         aria-label="{% t 'Verified milestone progress' 'Kemajuan pencapaian disahkan' %}" aria-valuenow="{{ innovation_milestone.verified_pct|default:0 }}">
+                        <b>{{ innovation_milestone.verified_pct|default:0 }}%</b>
+                    </div>
+                    <div>
+                        <div class="verified">{{ innovation_milestone.verified_points|default:0|floatformat:1 }} {% t "verified points" "mata disahkan HOD" %}</div>
+                        <div class="pending">{{ innovation_milestone.pending_points|default:0|floatformat:1 }} {% t "points pending verification" "mata menunggu pengesahan" %}</div>
+                        <div>{% t "Annual target" "Sasaran tahunan" %} {{ innovation_milestone.target_points|floatformat:1 }} {% t "points" "mata" %}</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #faf8ff; border: 1px solid #e7dff2; border-radius: 10px; padding: 10px 14px;">
+                    <span style="font-size: 12px; font-weight: 600; color: #150a35;">{{ innovation_milestone.coaching_msg }}</span>
+                    <a href="?section=Operational&tab=innovation" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; text-decoration: none; overflow-wrap: anywhere;">
+                        {% t "Open Innovation Portfolio" "Buka Portfolio Inovasi" %} ➔
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
     <!-- PRODUCTIVITY EWMA COACHING CARD (BURNOUT & VELOCITY MONITOR) -->
-    <div class="card" style="grid-column: span 2; margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between; border: 1.5px solid {{ productivity_ewma.card_border|default:'#e7dff2' }}; background: {{ productivity_ewma.card_bg|default:'#ffffff' }};">
+    <div class="card perf-productivity" style="border: 1.5px solid {{ productivity_ewma.card_border|default:'#e7dff2' }}; background: {{ productivity_ewma.card_bg|default:'#ffffff' }};">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
             <div style="display: flex; align-items: center; gap: 10px;">
                 <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
@@ -254,7 +202,7 @@
                 </div>
                 <div>
                     <h3 style="color:#150a35; margin:0; font-size:13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">Productivity EWMA Burnout Monitor (&lambda; = 0.30)</h3>
-                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #6f628b; font-weight: 600;">30-Day Exponentially Weighted Moving Average &bull; MoH Target: 38.2 cases/day</p>
+                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #6f628b; font-weight: 600;">{% t "30-day EWMA" "EWMA 30 hari" %} &bull; {% t "MoH target" "Sasaran KKM" %} {{ productivity_ewma.target|floatformat:1 }} {% t "cases/day" "kes/hari" %}</p>
                 </div>
             </div>
 
@@ -264,19 +212,19 @@
         </div>
 
         {% if productivity_ewma.has_data %}
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div class="ewma-metrics">
                 <div style="background: white; border: 1px solid #e7dff2; border-radius: 10px; padding: 10px 14px;">
-                    <div style="font-size: 10px; font-weight: 800; color: #6f628b; text-transform: uppercase;">Current EWMA Velocity</div>
-                    <div style="font-size: 20px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ productivity_ewma.ewma_latest|floatformat:1 }} <span style="font-size: 11px; font-weight: 700; color: #6d3ec4;">cases/day</span></div>
+                    <div style="font-size: 10px; font-weight: 800; color: #6f628b; text-transform: uppercase;">{% t "Current EWMA Velocity" "Kadar EWMA Semasa" %}</div>
+                    <div style="font-size: 20px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ productivity_ewma.ewma_latest|floatformat:1 }} <span style="font-size: 11px; font-weight: 700; color: #6d3ec4;">{% t "cases/day" "kes/hari" %}</span></div>
                 </div>
                 <div style="background: white; border: 1px solid #e7dff2; border-radius: 10px; padding: 10px 14px;">
-                    <div style="font-size: 10px; font-weight: 800; color: #6f628b; text-transform: uppercase;">Lower Control Limit (LCL)</div>
-                    <div style="font-size: 20px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ productivity_ewma.lcl_latest|floatformat:1 }} <span style="font-size: 11px; font-weight: 700; color: #64748b;">min threshold</span></div>
+                    <div style="font-size: 10px; font-weight: 800; color: #6f628b; text-transform: uppercase;">{% t "Lower Control Limit (LCL)" "Had Kawalan Bawah (LCL)" %}</div>
+                    <div style="font-size: 20px; font-weight: 900; color: #150a35; margin-top: 2px;">{{ productivity_ewma.lcl_latest|floatformat:1 }} <span style="font-size: 11px; font-weight: 700; color: #64748b;">{% t "min threshold" "ambang minimum" %}</span></div>
                 </div>
                 <div style="background: white; border: 1px solid #e7dff2; border-radius: 10px; padding: 10px 14px;">
-                    <div style="font-size: 10px; font-weight: 800; color: #6f628b; text-transform: uppercase;">Avg Consult Duration</div>
+                    <div style="font-size: 10px; font-weight: 800; color: #6f628b; text-transform: uppercase;">{% t "Avg Consult Duration" "Purata Masa Konsultasi" %}</div>
                     <div style="font-size: 20px; font-weight: 900; color: {% if productivity_ewma.consult_is_ok %}#16a34a{% else %}#d97706{% endif %}; margin-top: 2px;">
-                        {% if productivity_ewma.avg_consult %}{{ productivity_ewma.avg_consult|floatformat:1 }} min{% else %}No data{% endif %}
+                        {% if productivity_ewma.avg_consult %}{{ productivity_ewma.avg_consult|floatformat:1 }} min{% else %}{% t "No Data" %}{% endif %}
                     </div>
                 </div>
             </div>
@@ -284,55 +232,12 @@
 
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: white; border: 1px solid #e7dff2; border-radius: 10px; padding: 10px 14px;">
             <span style="font-size: 12px; font-weight: 600; color: #150a35;">{{ productivity_ewma.coaching_msg }}</span>
-            <a href="?section=Operational&tab=productivity" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; text-decoration: none; white-space: nowrap;">
-                Log / Semak Produktiviti ➔
+            <a href="?section=Operational&tab=productivity" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; text-decoration: none; overflow-wrap: anywhere;">
+                {% t "Log / Review Productivity" "Log / Semak Produktiviti" %} ➔
             </a>
         </div>
     </div>
-
 </div>
-
-    <!-- INNOVATION MILESTONE TRACKER CARD (SASARAN 20 MATA) -->
-    <div class="card" style="margin-top: 20px; margin-bottom: 0; border: 1px solid #e7dff2;">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 30px; height: 30px; background: #f3edff; border: 1px solid #e7dff2; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    <svg style="width: 16px; height: 16px; color: #6d3ec4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-                </div>
-                <div>
-                    <h3 style="color:#150a35; margin:0; font-size:13px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">Innovation &amp; Research Milestone ({{ innovation_milestone.year }})</h3>
-                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #6f628b; font-weight: 600;">Sasaran Tahunan: 20.0 Mata Wajaran (Base Points &times; Multiplier)</p>
-                </div>
-            </div>
-
-            <span style="font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: {{ innovation_milestone.badge_bg|default:'#f1f5f9' }}; color: {{ innovation_milestone.badge_color|default:'#64748b' }}; border: 1px solid {{ innovation_milestone.badge_border|default:'#cbd5e1' }};">
-                ● {{ innovation_milestone.badge_label|default:"No Data" }}
-            </span>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 800; color: #150a35; margin-bottom: 6px;">
-            <span>
-                Disahkan HOD: <b style="color: #16a34a;">{{ innovation_milestone.verified_points|default:0|floatformat:1 }} pts</b>
-                {% if innovation_milestone.pending_points > 0 %}
-                    &bull; Menunggu Sah: <b style="color: #d97706;">+{{ innovation_milestone.pending_points|floatformat:1 }} pts</b>
-                {% endif %}
-            </span>
-            <span style="color: #6d3ec4;">{{ innovation_milestone.verified_pct|default:0 }}% / 20.0 Pts</span>
-        </div>
-
-        <!-- PROGRESS BAR DWI-SEGMEN (VERIFIED HIJAU + PENDING AMBER) -->
-        <div style="background: #f3edff; border: 1px solid #e7dff2; height: 12px; border-radius: 10px; overflow: hidden; display: flex; margin-bottom: 12px;">
-            <div style="background: #16a34a; width: {{ innovation_milestone.verified_pct|default:0 }}%; height: 100%; transition: width 0.6s ease;" title="Verified Points"></div>
-            <div style="background: #f59e0b; width: {{ innovation_milestone.pending_pct|default:0 }}%; height: 100%; transition: width 0.6s ease;" title="Pending Verification"></div>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #faf8ff; border: 1px solid #e7dff2; border-radius: 10px; padding: 10px 14px;">
-            <span style="font-size: 12px; font-weight: 600; color: #150a35;">{{ innovation_milestone.coaching_msg }}</span>
-            <a href="?section=Operational&tab=innovation" style="font-size: 11.5px; font-weight: 800; color: #6d3ec4; text-decoration: none; white-space: nowrap;">
-                Buka Portfolio Inovasi ➔
-            </a>
-        </div>
-    </div>
 
     <!-- PATIENT SATISFACTION (MyPSQ - ROLLING 3-MONTH COACHING CARD) -->
     <div class="card" style="margin-top: 20px; margin-bottom: 0; border: 1.5px solid {{ mypsq_rolling.card_border|default:'#e7dff2' }}; background: {{ mypsq_rolling.card_bg|default:'#ffffff' }};">
@@ -541,7 +446,7 @@
                         <td style="padding:11px 12px; color:#150a35; font-size:13px; font-weight:900; white-space:nowrap;">{{ module.display }}</td>
                         <td style="padding:11px 12px; white-space:nowrap;">
                             <span style="display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800; border:1px solid {% if module.status == 'OK' %}#bbf7d0; background:#d1fae5; color:#16a34a;{% elif module.status == 'ZERO' %}#fecaca; background:#fef2f2; color:#dc2626;{% elif module.status == 'PROVISIONAL' %}#d8c7f4; background:#f3edff; color:#6d3ec4;{% elif module.status == 'PENDING_VERIFICATION' %}#fde68a; background:#fffbeb; color:#d97706;{% elif module.status == 'INVALID_DATA' %}#fecaca; background:#fef2f2; color:#dc2626;{% else %}#e7dff2; background:#faf8ff; color:#6f628b;{% endif %}">
-                                {% if module.status == 'OK' %}Ready{% elif module.status == 'ZERO' %}Scored 0{% elif module.status == 'NO_DATA' %}No Data{% elif module.status == 'INVALID_DATA' %}Invalid Data{% elif module.status == 'PROVISIONAL' %}Provisional{% elif module.status == 'PENDING_VERIFICATION' %}Pending Verification{% else %}{{ module.status }}{% endif %}
+                                {{ module.status_label }}
                             </span>
                         </td>
                         <td style="padding:11px 12px; color:#5528a6; font-size:11.5px; font-weight:700; white-space:nowrap;">

@@ -281,7 +281,7 @@
                     </a>
                 </div>
                 <span style="background: #f3edff; color: #150a35; border: 1px solid #e7dff2; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; width: fit-content;">
-                    📍 {{ pilihan_klinik|default:"All Clinics" }}
+                    📍 {{ pilihan_klinik|default:"All Clinics"|location_label }}
                 </span>
             </div>
 
@@ -291,7 +291,7 @@
                 <div style="background: white; border: 1.5px solid #e7dff2; padding: 7px 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between;">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <span style="width:7px; height:7px; border-radius:50%; background:{% if officer.tier == 'Tier 1' %}#16a34a{% elif officer.tier == 'Tier 2' %}#d97706{% else %}#a577ff{% endif %};"></span>
-                        <a href="{% url 'cts_module' %}?officer={{ officer.label|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&state={{ pilihan_negeri|urlencode }}&tab=Skills" style="color:#150a35; font-size:12px; font-weight:800; text-decoration:none;">{{ officer.name }}</a>
+                        <a href="{% url 'cts_module' %}?officer={{ officer.username|urlencode }}&clinic={{ pilihan_klinik|urlencode }}&state={{ pilihan_negeri|urlencode }}&tab=Skills" style="color:#150a35; font-size:12px; font-weight:800; text-decoration:none;">{{ officer.name }}</a>
                     </div>
                     <span style="font-size:10px; font-weight:900; color:{% if officer.tier == 'Tier 1' %}#16a34a{% elif officer.tier == 'Tier 2' %}#d97706{% else %}#150a35{% endif %}; background:{% if officer.tier == 'Tier 1' %}#f0fdf4{% elif officer.tier == 'Tier 2' %}#fffbeb{% else %}#f3edff{% endif %}; padding:2px 6px; border-radius:5px;">
                         {% if officer.module_average is not None %}{{ officer.module_average }}%{% else %}No Data{% endif %} {{ officer.tier }}
@@ -421,7 +421,7 @@
 
 <div class="hod-bento-grid">
     {% for card in hod_module_scorecards %}
-    <a href="{% url card.url_name|default:'cts_module' %}?dept={{ dept|default:'FMS' }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor|urlencode }}{% endif %}&tab={{ card.tab_name|default:'Skills' }}"
+    <a href="{% url card.url_name|default:'cts_module' %}?dept={{ dept|default:'FMS' }}&state={{ pilihan_negeri|urlencode }}&clinic={{ pilihan_klinik|urlencode }}{% if pilihan_doktor %}&officer={{ pilihan_doktor_username|urlencode }}{% endif %}&tab={{ card.tab_name|default:'Skills' }}"
        class="hod-bento-card"
        style="border: 1.5px solid {% if card.tier == 'ALERT' %}#fecaca; background: #fffafa;{% elif card.tier == 'WARN' %}#fde68a; background: #fffdf5;{% elif card.tier == 'INFO' %}#d8c7f4;{% else %}#e7dff2;{% endif %}">
         <div>
